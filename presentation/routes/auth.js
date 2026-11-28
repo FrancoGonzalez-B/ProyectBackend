@@ -7,6 +7,8 @@ const {
   signToken,
   signRefreshToken,
   verifyRefreshToken,
+  signPasswordResetToken,
+  verifyPasswordResetToken,
   hashToken,
   DEFAULT_TTL,
   DEFAULT_REFRESH_TTL,
@@ -16,6 +18,7 @@ const { crearAutenticacion } = require('../middlewares/auth');
 const { validarClienteCrear } = require('../dtos/ClienteDTO');
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
+const MIN_PASSWORD_LENGTH = 12;
 
 const normalizar = (data) => ({
   ...data,
@@ -50,8 +53,10 @@ const cookieOptions = () => ({
 function crearRouterAuth({
   usuarios,
   refreshTokens,
+  resetTokens,
   secret,
   refreshSecret,
+  resetSecret,
 } = {}) {
   const router = express.Router();
   const attempts = new Map();
@@ -63,18 +68,28 @@ function crearRouterAuth({
     const { RefreshToken } = require('../../infrastructure/models');
     return new RefreshTokenRepositorySQL(RefreshToken);
   };
+  const getResetModel = () => {
+    if (resetTokens) return resetTokens;
+    if (usuarios) return null;
+    return require('../../infrastructure/models').PasswordResetToken;
+  };
   const accessSecret = () =>
     secret === undefined ? process.env.AUTH_SECRET : secret;
   const currentRefreshSecret = () =>
     refreshSecret === undefined
       ? process.env.JWT_REFRESH_SECRET || accessSecret()
       : refreshSecret;
+  const currentResetSecret = () =>
+    resetSecret === undefined
+      ? process.env.JWT_RESET_SECRET || accessSecret()
+      : resetSecret;
 
   const autenticarLocal = crearAutenticacion({ usuarios, secret });
 
   const emitirSesion = async (res, user, { familyId } = {}) => {
     const token = signToken(user.id, {
       role: user.role,
+      tokenVersion: user.tokenVersion ?? 0,
       secret: accessSecret(),
     });
     const repo = getRefreshRepo();
@@ -136,12 +151,12 @@ function crearRouterAuth({
       const errores = validarClienteCrear(data);
       if (
         typeof data.password !== 'string' ||
-        data.password.length < 10 ||
+        data.password.length < MIN_PASSWORD_LENGTH ||
         data.password.length > 256
       ) {
         errores.push({
           campo: 'password',
-          mensaje: 'La contraseña debe tener entre 10 y 256 caracteres',
+          mensaje: `La contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y 256 caracteres`,
         });
       }
       if (errores.length) {
@@ -162,6 +177,7 @@ function crearRouterAuth({
         direccion: data.direccion,
         passwordHash: await hashPassword(data.password),
         role: 'customer',
+        tokenVersion: 0,
       });
       const payload = await emitirSesion(res, usuario);
       return res.status(201).json(payload);
@@ -314,6 +330,7 @@ function crearRouterAuth({
       return res.json({
         token: signToken(usuario.id, {
           role: usuario.role,
+          tokenVersion: usuario.tokenVersion ?? 0,
           secret: accessSecret(),
         }),
         tipo: 'Bearer',
@@ -340,6 +357,201 @@ function crearRouterAuth({
     }
   });
 
+  router.post('/recuperar', limit, async (req, res, next) => {
+    try {
+      const email =
+        typeof req.body?.email === 'string'
+          ? req.body.email.trim().toLowerCase()
+          : '';
+      const genericResponse = {
+        mensaje:
+          'Si el correo está registrado, se han enviado instrucciones para restablecer la contraseña',
+      };
+      if (!email || email.length > 120) {
+        return res.json(genericResponse);
+      }
+
+      const usuario = await model().findOne({ where: { email } });
+      if (!usuario) {
+        return res.json(genericResponse);
+      }
+
+      const resetModel = getResetModel();
+      const resetPayload = signPasswordResetToken(usuario.id, {
+        secret: currentResetSecret(),
+      });
+
+      if (resetModel) {
+        if (typeof resetModel.update === 'function') {
+          await resetModel.update(
+            { usedAt: new Date() },
+            { where: { userId: usuario.id, usedAt: null } },
+          );
+        }
+        await resetModel.create({
+          userId: usuario.id,
+          tokenHash: resetPayload.tokenHash,
+          jti: resetPayload.jti,
+          expiresAt: resetPayload.expiresAt,
+          usedAt: null,
+        });
+      }
+
+      const responseBody = { ...genericResponse };
+      if (process.env.EXPOSE_RESET_TOKEN !== 'false') {
+        responseBody.resetToken = resetPayload.token;
+        responseBody.expiraEn = resetPayload.expiraEn;
+      }
+      return res.json(responseBody);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post('/restablecer', limit, async (req, res, next) => {
+    try {
+      const rawToken = req.body?.token;
+      const nuevaPassword = req.body?.password ?? req.body?.nuevaPassword;
+
+      if (typeof rawToken !== 'string' || !rawToken) {
+        return res.status(400).json({
+          error: {
+            code: 'INVALID_RESET_TOKEN',
+            message: 'Token de recuperación inválido o expirado',
+            details: [],
+          },
+        });
+      }
+
+      if (
+        typeof nuevaPassword !== 'string' ||
+        nuevaPassword.length < MIN_PASSWORD_LENGTH ||
+        nuevaPassword.length > 256
+      ) {
+        return res.status(422).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `La nueva contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y 256 caracteres`,
+            details: [
+              {
+                campo: 'password',
+                mensaje: `La contraseña debe tener entre ${MIN_PASSWORD_LENGTH} y 256 caracteres`,
+              },
+            ],
+          },
+        });
+      }
+
+      const claims = verifyPasswordResetToken(rawToken, {
+        secret: currentResetSecret(),
+      });
+      if (!claims) {
+        return res.status(400).json({
+          error: {
+            code: 'INVALID_RESET_TOKEN',
+            message: 'Token de recuperación inválido o expirado',
+            details: [],
+          },
+        });
+      }
+
+      const resetModel = getResetModel();
+      const tokenHash = hashToken(rawToken);
+      let storedReset = null;
+
+      if (resetModel) {
+        storedReset = await resetModel.findOne({ where: { tokenHash } });
+        if (!storedReset) {
+          return res.status(400).json({
+            error: {
+              code: 'INVALID_RESET_TOKEN',
+              message: 'Token de recuperación no reconocido',
+              details: [],
+            },
+          });
+        }
+        if (storedReset.usedAt) {
+          return res.status(409).json({
+            error: {
+              code: 'TOKEN_ALREADY_USED',
+              message: 'Este token de recuperación ya fue utilizado',
+              details: [],
+            },
+          });
+        }
+        if (new Date(storedReset.expiresAt).getTime() <= Date.now()) {
+          return res.status(400).json({
+            error: {
+              code: 'INVALID_RESET_TOKEN',
+              message: 'Token de recuperación expirado',
+              details: [],
+            },
+          });
+        }
+      }
+
+      const usuario = await model().findByPk(claims.sub);
+      if (!usuario) {
+        return res.status(400).json({
+          error: {
+            code: 'INVALID_RESET_TOKEN',
+            message: 'Usuario asociado al token no encontrado',
+            details: [],
+          },
+        });
+      }
+
+      const samePassword = await verifyPassword(
+        nuevaPassword,
+        usuario.passwordHash,
+      );
+      if (samePassword) {
+        return res.status(422).json({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'La nueva contraseña no puede ser igual a la anterior',
+            details: [
+              {
+                campo: 'password',
+                mensaje: 'Debe elegir una contraseña distinta a la actual',
+              },
+            ],
+          },
+        });
+      }
+
+      const now = new Date();
+      if (storedReset && typeof storedReset.update === 'function') {
+        await storedReset.update({ usedAt: now });
+      }
+      if (resetModel && typeof resetModel.update === 'function') {
+        await resetModel.update(
+          { usedAt: now },
+          { where: { userId: usuario.id, usedAt: null } },
+        );
+      }
+
+      const nextVersion = (usuario.tokenVersion ?? 0) + 1;
+      await usuario.update({
+        passwordHash: await hashPassword(nuevaPassword),
+        tokenVersion: nextVersion,
+      });
+
+      const refreshRepo = getRefreshRepo();
+      if (refreshRepo && typeof refreshRepo.revokeAllForUser === 'function') {
+        await refreshRepo.revokeAllForUser(usuario.id);
+      }
+      res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+
+      return res.json({
+        mensaje:
+          'Contraseña restablecida correctamente; inicia sesión nuevamente',
+      });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.get('/perfil', autenticarLocal, async (req, res, next) => {
     try {
       const usuario = await model().findByPk(req.usuario.id);
@@ -361,4 +573,8 @@ function crearRouterAuth({
   return router;
 }
 
-module.exports = { crearRouterAuth, REFRESH_COOKIE_NAME };
+module.exports = {
+  crearRouterAuth,
+  REFRESH_COOKIE_NAME,
+  MIN_PASSWORD_LENGTH,
+};

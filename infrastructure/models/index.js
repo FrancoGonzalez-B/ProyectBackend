@@ -1,4 +1,4 @@
-const { sequelize } = require('../database');
+﻿const { sequelize } = require('../database');
 const Usuario = require('./Usuario');
 const Categoria = require('./Categoria');
 const Producto = require('./Producto');
@@ -6,24 +6,16 @@ const Pedido = require('./Pedido');
 const DetallePedido = require('./DetallePedido');
 const Variante = require('./Variante');
 const RefreshToken = require('./RefreshToken');
+const PasswordResetToken = require('./PasswordResetToken');
 
-Usuario.hasMany(RefreshToken, { foreignKey: 'userId', as: 'refreshTokens' });
-RefreshToken.belongsTo(Usuario, { foreignKey: 'userId', as: 'usuario' });
-
-Producto.hasMany(Variante, {
-  foreignKey: 'productId',
-  as: 'variantes',
-  onDelete: 'CASCADE',
-});
-Variante.belongsTo(Producto, { foreignKey: 'productId', as: 'producto' });
-DetallePedido.belongsTo(Variante, {
-  foreignKey: 'varianteId',
-  as: 'variante',
-  onDelete: 'RESTRICT',
-});
 Variante.hasMany(DetallePedido, {
   foreignKey: 'varianteId',
   as: 'detalles',
+  onDelete: 'RESTRICT',
+});
+DetallePedido.belongsTo(Variante, {
+  foreignKey: 'varianteId',
+  as: 'variante',
   onDelete: 'RESTRICT',
 });
 
@@ -42,6 +34,18 @@ Producto.hasMany(DetallePedido, {
 });
 DetallePedido.belongsTo(Producto, { foreignKey: 'productoId', as: 'producto' });
 
+Usuario.hasMany(RefreshToken, { foreignKey: 'userId', as: 'refreshTokens' });
+RefreshToken.belongsTo(Usuario, { foreignKey: 'userId', as: 'usuario' });
+
+Usuario.hasMany(PasswordResetToken, {
+  foreignKey: 'userId',
+  as: 'passwordResetTokens',
+});
+PasswordResetToken.belongsTo(Usuario, {
+  foreignKey: 'userId',
+  as: 'usuario',
+});
+
 const db = {
   sequelize,
   Usuario,
@@ -50,6 +54,8 @@ const db = {
   Pedido,
   DetallePedido,
   Variante,
+  RefreshToken,
+  PasswordResetToken,
 };
 
 module.exports = db;

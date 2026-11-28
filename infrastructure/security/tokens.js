@@ -184,3 +184,94 @@ module.exports = {
   verifyRefreshToken,
 };
 
+
+const DEFAULT_RESET_TTL = 900;
+
+function signPasswordResetToken(
+  userId,
+  { secret = process.env.JWT_RESET_SECRET || process.env.AUTH_SECRET, ttl = DEFAULT_RESET_TTL, now } = {},
+) {
+  validarConfiguracionAuth(secret);
+  const sub = Number(userId);
+  if (!Number.isSafeInteger(sub) || sub <= 0) {
+    throw new Error('Identificador de usuario inválido para recuperación');
+  }
+  const seconds =
+    now === undefined
+      ? Math.floor(Date.now() / 1000)
+      : Math.floor(Number(now) / 1000);
+  const expiresIn =
+    Number.isSafeInteger(Number(ttl)) && Number(ttl) > 0
+      ? Number(ttl)
+      : DEFAULT_RESET_TTL;
+  const jti = crypto.randomBytes(16).toString('hex');
+  const token = jwt.sign(
+    {
+      sub,
+      typ: 'password_reset',
+      jti,
+      iat: seconds,
+    },
+    secret,
+    {
+      algorithm: 'HS256',
+      expiresIn,
+    },
+  );
+  return {
+    token,
+    jti,
+    tokenHash: hashToken(token),
+    expiresAt: new Date((seconds + expiresIn) * 1000),
+    expiraEn: expiresIn,
+  };
+}
+
+function verifyPasswordResetToken(
+  token,
+  { secret = process.env.JWT_RESET_SECRET || process.env.AUTH_SECRET, now } = {},
+) {
+  if (typeof token !== 'string' || !token) return null;
+  try {
+    validarConfiguracionAuth(secret);
+    const seconds =
+      now === undefined
+        ? Math.floor(Date.now() / 1000)
+        : Math.floor(Number(now) / 1000);
+    const data = jwt.verify(token, secret, {
+      algorithms: ['HS256'],
+      clockTimestamp: seconds,
+    });
+    if (
+      !data ||
+      data.typ !== 'password_reset' ||
+      typeof data.jti !== 'string' ||
+      !data.jti ||
+      !Number.isSafeInteger(Number(data.sub)) ||
+      Number(data.sub) <= 0 ||
+      !Number.isSafeInteger(data.iat) ||
+      !Number.isSafeInteger(data.exp) ||
+      data.exp <= seconds
+    ) {
+      return null;
+    }
+    return { ...data, sub: Number(data.sub) };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = {
+  DEFAULT_TTL,
+  DEFAULT_ACCESS_TTL,
+  DEFAULT_REFRESH_TTL,
+  DEFAULT_RESET_TTL,
+  validarConfiguracionAuth,
+  hashToken,
+  signToken,
+  verifyToken,
+  signRefreshToken,
+  verifyRefreshToken,
+  signPasswordResetToken,
+  verifyPasswordResetToken,
+};
