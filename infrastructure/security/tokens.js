@@ -204,7 +204,7 @@ function signPasswordResetToken(
     Number.isSafeInteger(Number(ttl)) && Number(ttl) > 0
       ? Number(ttl)
       : DEFAULT_RESET_TTL;
-  const jti = crypto.randomBytes(16).toString('hex');
+  const jti = randomBytes(16).toString('hex');
   const token = jwt.sign(
     {
       sub,

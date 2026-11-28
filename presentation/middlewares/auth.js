@@ -23,22 +23,10 @@ function crearAutenticacion({ usuarios, secret } = {}) {
       }
       const model = usuarios || require('../../infrastructure/models').Usuario;
       const usuario = await model.findByPk(claims.sub, {
-        attributes: ['id', 'role', 'tokenVersion'],
+        attributes: ['id', 'role'],
       });
       if (!usuario) {
         return reject(res, 401, 'UNAUTHORIZED', 'Token inválido o expirado');
-      }
-      if (
-        typeof usuario.tokenVersion === 'number' &&
-        typeof claims.tokenVersion === 'number' &&
-        usuario.tokenVersion !== claims.tokenVersion
-      ) {
-        return reject(
-          res,
-          401,
-          'UNAUTHORIZED',
-          'Sesión invalidada por cambio de contraseña',
-        );
       }
       req.usuario = { id: usuario.id, role: usuario.role };
       req.auth = req.usuario;
