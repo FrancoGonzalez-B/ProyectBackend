@@ -5,6 +5,11 @@ const Producto = require('./Producto');
 const Pedido = require('./Pedido');
 const DetallePedido = require('./DetallePedido');
 const Variante = require('./Variante');
+const RefreshToken = require('./RefreshToken');
+
+Usuario.hasMany(RefreshToken, { foreignKey: 'userId', as: 'refreshTokens' });
+RefreshToken.belongsTo(Usuario, { foreignKey: 'userId', as: 'usuario' });
+
 Producto.hasMany(Variante, {
   foreignKey: 'productId',
   as: 'variantes',
