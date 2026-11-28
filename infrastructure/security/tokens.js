@@ -1,43 +1,65 @@
-const { createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
-const DEFAULT_TTL = 3600;
+﻿const { createHash, randomBytes, randomUUID } = require('node:crypto');
+const jwt = require('jsonwebtoken');
 
-function validarConfiguracionAuth(secret = process.env.AUTH_SECRET) {
-  if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32)
+const DEFAULT_ACCESS_TTL = Number(process.env.JWT_ACCESS_TTL) || 900;
+const DEFAULT_TTL = DEFAULT_ACCESS_TTL;
+const DEFAULT_REFRESH_TTL = Number(process.env.JWT_REFRESH_TTL) || 604800;
+
+function validarSecreto(secret, nombre = 'AUTH_SECRET') {
+  if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error(
-      'Configura AUTH_SECRET con un secreto aleatorio de al menos 32 bytes',
+      `Configura ${nombre} con un secreto aleatorio de al menos 32 bytes`,
     );
+  }
   return secret;
+}
+
+function validarConfiguracionAuth(
+  secret = process.env.AUTH_SECRET,
+  refreshSecret = process.env.JWT_REFRESH_SECRET,
+) {
+  validarSecreto(secret, 'AUTH_SECRET');
+  if (refreshSecret !== undefined) {
+    validarSecreto(refreshSecret, 'JWT_REFRESH_SECRET');
+  }
+  return secret;
+}
+
+function hashToken(token) {
+  return createHash('sha256').update(String(token)).digest('hex');
 }
 
 function signToken(
   userId,
   {
+    role = 'customer',
     secret = process.env.AUTH_SECRET,
     now = Date.now(),
-    ttl = DEFAULT_TTL,
+    ttl = DEFAULT_ACCESS_TTL,
   } = {},
 ) {
-  validarConfiguracionAuth(secret);
+  validarSecreto(secret, 'AUTH_SECRET');
   if (
     !Number.isSafeInteger(userId) ||
     userId <= 0 ||
     !Number.isInteger(ttl) ||
     ttl < 1 ||
     ttl > 86400
-  )
+  ) {
     throw new Error('Parámetros de token inválidos');
+  }
   const iat = Math.floor(now / 1000);
-  const payload = Buffer.from(
-    JSON.stringify({
+  return jwt.sign(
+    {
       sub: userId,
+      role,
       typ: 'access',
       iat,
       exp: iat + ttl,
       jti: randomBytes(16).toString('hex'),
-    }),
-  ).toString('base64url');
-  return (
-    payload + '.' + createHmac('sha256', secret).update(payload).digest('hex')
+    },
+    secret,
+    { algorithm: 'HS256' },
   );
 }
 
@@ -45,28 +67,17 @@ function verifyToken(
   token,
   { secret = process.env.AUTH_SECRET, now = Date.now() } = {},
 ) {
-  validarConfiguracionAuth(secret);
+  validarSecreto(secret, 'AUTH_SECRET');
   if (typeof token !== 'string' || token.length > 4096) return null;
-  const parts = token.split('.');
-  if (
-    parts.length !== 2 ||
-    !/^[A-Za-z0-9_-]+$/.test(parts[0]) ||
-    !/^[a-f0-9]{64}$/.test(parts[1])
-  )
-    return null;
-  if (
-    !timingSafeEqual(
-      createHmac('sha256', secret).update(parts[0]).digest(),
-      Buffer.from(parts[1], 'hex'),
-    )
-  )
-    return null;
   try {
-    const data = JSON.parse(
-      Buffer.from(parts[0], 'base64url').toString('utf8'),
-    );
     const seconds = Math.floor(now / 1000);
+    const data = jwt.verify(token, secret, {
+      algorithms: ['HS256'],
+      clockTimestamp: seconds,
+    });
     if (
+      !data ||
+      typeof data !== 'object' ||
       data.typ !== 'access' ||
       !Number.isSafeInteger(data.sub) ||
       data.sub <= 0 ||
@@ -76,8 +87,85 @@ function verifyToken(
       data.iat > seconds + 30 ||
       data.exp <= data.iat ||
       data.exp - data.iat > 86400
-    )
+    ) {
       return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function signRefreshToken(
+  userId,
+  {
+    familyId = randomUUID(),
+    secret = process.env.JWT_REFRESH_SECRET || process.env.AUTH_SECRET,
+    now = Date.now(),
+    ttl = DEFAULT_REFRESH_TTL,
+  } = {},
+) {
+  validarSecreto(secret, 'JWT_REFRESH_SECRET');
+  if (
+    !Number.isSafeInteger(userId) ||
+    userId <= 0 ||
+    !Number.isInteger(ttl) ||
+    ttl < 60 ||
+    ttl > 30 * 86400
+  ) {
+    throw new Error('Parámetros de refresh token inválidos');
+  }
+  const iat = Math.floor(now / 1000);
+  const exp = iat + ttl;
+  const token = jwt.sign(
+    {
+      sub: userId,
+      fid: familyId,
+      typ: 'refresh',
+      iat,
+      exp,
+      jti: randomBytes(16).toString('hex'),
+    },
+    secret,
+    { algorithm: 'HS256' },
+  );
+  return {
+    token,
+    tokenHash: hashToken(token),
+    familyId,
+    expiresAt: new Date(exp * 1000),
+  };
+}
+
+function verifyRefreshToken(
+  token,
+  {
+    secret = process.env.JWT_REFRESH_SECRET || process.env.AUTH_SECRET,
+    now = Date.now(),
+  } = {},
+) {
+  validarSecreto(secret, 'JWT_REFRESH_SECRET');
+  if (typeof token !== 'string' || token.length > 4096) return null;
+  try {
+    const seconds = Math.floor(now / 1000);
+    const data = jwt.verify(token, secret, {
+      algorithms: ['HS256'],
+      clockTimestamp: seconds,
+    });
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      data.typ !== 'refresh' ||
+      !Number.isSafeInteger(data.sub) ||
+      data.sub <= 0 ||
+      typeof data.fid !== 'string' ||
+      !data.fid ||
+      !Number.isSafeInteger(data.iat) ||
+      !Number.isSafeInteger(data.exp) ||
+      data.exp <= seconds
+    ) {
+      return null;
+    }
     return data;
   } catch {
     return null;
@@ -86,7 +174,13 @@ function verifyToken(
 
 module.exports = {
   DEFAULT_TTL,
+  DEFAULT_ACCESS_TTL,
+  DEFAULT_REFRESH_TTL,
   validarConfiguracionAuth,
+  hashToken,
   signToken,
   verifyToken,
+  signRefreshToken,
+  verifyRefreshToken,
 };
+
