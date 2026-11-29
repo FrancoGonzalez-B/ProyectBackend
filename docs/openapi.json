@@ -260,7 +260,7 @@
         ],
         "summary": "Registrar customer",
         "operationId": "registrarUsuario",
-        "description": "Crea una cuenta con rol customer y devuelve un token y los datos públicos del perfil. Envía nombre, correo, teléfono, dirección y contraseña. La API guarda el hash de la contraseña.",
+        "description": "Crea una cuenta con rol customer y guarda el hash de la contraseña. Envía nombre, correo, teléfono, dirección y una contraseña de 12 a 256 caracteres. Devuelve un JWT de acceso y una cookie de renovación. El JWT de acceso se envía como Bearer y dura 900 segundos de forma predeterminada.",
         "requestBody": {
           "required": true,
           "content": {
@@ -287,9 +287,9 @@
                   "$ref": "#/components/schemas/Sesion"
                 },
                 "example": {
-                  "token": "TOKEN_DE_EJEMPLO",
+                  "token": "TOKEN_DE_ACCESO_DE_EJEMPLO",
                   "tipo": "Bearer",
-                  "expiraEn": 3600,
+                  "expiraEn": 900,
                   "usuario": {
                     "id": 7,
                     "nombre": "Cliente Ejemplo",
@@ -297,6 +297,15 @@
                     "role": "customer"
                   }
                 }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Cookie refreshToken de renovación con HttpOnly. Secure depende de COOKIE_SECURE y SameSite de COOKIE_SAMESITE, cuyo valor predeterminado es lax. El Path actual es /api/auth.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "refreshToken=TOKEN_DE_RENOVACION_DE_EJEMPLO; Max-Age=604800; Path=/api/auth; HttpOnly; SameSite=Lax"
               }
             }
           },
@@ -368,6 +377,16 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos que deben transcurrir antes de reintentar.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "example": 60
+              }
             }
           },
           "500": {
@@ -390,7 +409,7 @@
         ],
         "summary": "Iniciar sesión",
         "operationId": "iniciarSesion",
-        "description": "Valida el correo y la contraseña y devuelve un token firmado válido por una hora. Envía ese token como Bearer en el encabezado Authorization de las operaciones protegidas.",
+        "description": "Valida correo y contraseña. Devuelve un JWT de acceso válido por 900 segundos de forma predeterminada y una cookie de renovación válida por 604800 segundos de forma predeterminada. Envía solo el JWT de acceso como Bearer en las operaciones protegidas.",
         "requestBody": {
           "required": true,
           "content": {
@@ -414,9 +433,9 @@
                   "$ref": "#/components/schemas/Sesion"
                 },
                 "example": {
-                  "token": "TOKEN_DE_EJEMPLO",
+                  "token": "TOKEN_DE_ACCESO_DE_EJEMPLO",
                   "tipo": "Bearer",
-                  "expiraEn": 3600,
+                  "expiraEn": 900,
                   "usuario": {
                     "id": 7,
                     "nombre": "Cliente Ejemplo",
@@ -424,6 +443,15 @@
                     "role": "customer"
                   }
                 }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "Cookie refreshToken de renovación con HttpOnly. Secure depende de COOKIE_SECURE y SameSite de COOKIE_SAMESITE, cuyo valor predeterminado es lax. El Path actual es /api/auth.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "refreshToken=TOKEN_DE_RENOVACION_DE_EJEMPLO; Max-Age=604800; Path=/api/auth; HttpOnly; SameSite=Lax"
               }
             }
           },
@@ -512,6 +540,16 @@
                   "$ref": "#/components/schemas/Error"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos que deben transcurrir antes de reintentar.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "example": 60
+              }
             }
           },
           "500": {
@@ -520,6 +558,691 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/perfil": {
+      "get": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Consultar perfil",
+        "operationId": "obtenerPerfil",
+        "description": "Devuelve los datos públicos de la cuenta identificada por el JWT de acceso. Requiere el encabezado Authorization con Bearer.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil de la cuenta autenticada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerfilUsuario"
+                },
+                "example": {
+                  "usuario": {
+                    "id": 7,
+                    "nombre": "Cliente Ejemplo",
+                    "email": "cliente@example.test",
+                    "role": "customer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "JWT de acceso ausente, inválido o expirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Se requiere un token Bearer válido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno no esperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Ocurrió un error interno. Intente nuevamente más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Renovar sesión",
+        "operationId": "renovarSesion",
+        "description": "Intercambia un JWT de renovación válido por un JWT de acceso y emite otra cookie de renovación. La sesión se comprueba contra su registro en la base y se rota el token. La implementación revoca la familia cuando detecta reutilización de un token ya revocado. Acepta refreshToken en la cookie o en el JSON y prioriza la cookie. El Path actual de la cookie es /api/auth, mientras que Express expone la ruta directa en /auth/refresh. La renovación automática por cookie en la ruta directa queda pendiente.",
+        "security": [
+          {
+            "refreshCookie": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "description": "Alternativa a la cookie. La renovación requiere que llegue un token válido por una de las dos vías admitidas.",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenovacionEntrada"
+              },
+              "example": {
+                "refreshToken": "TOKEN_DE_RENOVACION_DE_EJEMPLO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión renovada con JWT de acceso y una nueva cookie de renovación.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Cookie refreshToken de renovación con HttpOnly. Secure depende de COOKIE_SECURE y SameSite de COOKIE_SAMESITE, cuyo valor predeterminado es lax. El Path actual es /api/auth.",
+                "schema": {
+                  "type": "string"
+                },
+                "example": "refreshToken=TOKEN_DE_RENOVACION_DE_EJEMPLO; Max-Age=604800; Path=/api/auth; HttpOnly; SameSite=Lax"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sesion"
+                },
+                "example": {
+                  "token": "TOKEN_DE_ACCESO_DE_EJEMPLO",
+                  "tipo": "Bearer",
+                  "expiraEn": 900,
+                  "usuario": {
+                    "id": 7,
+                    "nombre": "Cliente Ejemplo",
+                    "email": "cliente@example.test",
+                    "role": "customer"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cuerpo JSON mal formado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "El cuerpo debe ser JSON válido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de renovación ausente, inválido, vencido o revocado. Una reutilización detectada devuelve TOKEN_REUSE_DETECTED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Refresh token requerido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Cuerpo demasiado grande.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PAYLOAD_TOO_LARGE",
+                    "message": "El cuerpo supera el tamaño permitido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo no admitida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": "La codificación del cuerpo no está permitida",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se alcanzó el máximo compartido de intentos por IP.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos que deben transcurrir antes de reintentar.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "example": 60
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "message": "Demasiados intentos; intenta más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno no esperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Ocurrió un error interno. Intente nuevamente más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Repositorio de sesiones no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "SERVICE_UNAVAILABLE",
+                    "message": "Repositorio de sesiones no disponible",
+                    "details": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Cerrar sesión",
+        "operationId": "cerrarSesion",
+        "description": "Revoca el token de renovación recibido y envía una instrucción para borrar la cookie. Acepta la cookie refreshToken o su valor en el JSON y prioriza la cookie cuando está presente. Devuelve 204 aunque no se envíe el token. Los JWT de acceso previamente emitidos mantienen su caducidad. El Path que usa el servidor para borrar la cookie es /api/auth.",
+        "security": [
+          {
+            "refreshCookie": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "description": "Alternativa opcional a la cookie.",
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenovacionEntrada"
+              },
+              "example": {
+                "refreshToken": "TOKEN_DE_RENOVACION_DE_EJEMPLO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Solicitud de cierre procesada sin cuerpo.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "El servidor instruye al cliente para que borre refreshToken con Path=/api/auth.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cuerpo JSON mal formado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "El cuerpo debe ser JSON válido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Cuerpo demasiado grande.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PAYLOAD_TOO_LARGE",
+                    "message": "El cuerpo supera el tamaño permitido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo no admitida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": "La codificación del cuerpo no está permitida",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno no esperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Ocurrió un error interno. Intente nuevamente más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/recuperar": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Solicitar recuperación",
+        "operationId": "solicitarRecuperacion",
+        "description": "Recibe el correo y devuelve un mensaje genérico. Si la cuenta existe, genera un JWT de propósito password_reset con vigencia de 900 segundos e invalida tokens de recuperación anteriores. El envío por correo está pendiente. La respuesta puede incluir el JWT de recuperación para demostración local. Configura EXPOSE_RESET_TOKEN=false para omitirlo. La entrega segura del token queda pendiente antes de publicar este flujo.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecuperacionEntrada"
+              },
+              "example": {
+                "email": "cliente@example.test"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Solicitud procesada. El envío real por correo sigue pendiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecuperacionSolicitada"
+                },
+                "example": {
+                  "mensaje": "Si el correo está registrado, se han enviado instrucciones para restablecer la contraseña"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Cuerpo JSON mal formado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "El cuerpo debe ser JSON válido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Cuerpo demasiado grande.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PAYLOAD_TOO_LARGE",
+                    "message": "El cuerpo supera el tamaño permitido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo no admitida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": "La codificación del cuerpo no está permitida",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se alcanzó el máximo compartido de intentos por IP.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos que deben transcurrir antes de reintentar.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "example": 60
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "message": "Demasiados intentos; intenta más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno no esperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Ocurrió un error interno. Intente nuevamente más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/restablecer": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Restablecer contraseña",
+        "operationId": "restablecerContrasena",
+        "description": "Recibe el JWT de recuperación en token y la contraseña nueva en password o nuevaPassword. Valida el propósito, la expiración y el estado de uso en la base. La contraseña debe tener entre 12 y 256 caracteres y ser distinta de la actual. Tras el cambio, registra el uso del token, incrementa la versión de acceso, revoca las renovaciones de la cuenta e instruye al cliente para que borre la cookie. El estado 409 indica que el token ya consta como usado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestablecimientoEntrada"
+              },
+              "example": {
+                "token": "TOKEN_DE_RECUPERACION_DE_EJEMPLO",
+                "password": "NuevaContrasenaDeEjemplo123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contraseña cambiada. La cuenta debe volver a iniciar sesión.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "El servidor instruye al cliente para que borre refreshToken con Path=/api/auth.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajeAutenticacion"
+                },
+                "example": {
+                  "mensaje": "Contraseña restablecida correctamente; inicia sesión nuevamente"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Token de recuperación ausente, inválido, desconocido o vencido, o JSON mal formado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INVALID_RESET_TOKEN",
+                    "message": "Token de recuperación inválido o expirado",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "El JWT de recuperación ya fue usado o quedó invalidado por una solicitud posterior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "TOKEN_ALREADY_USED",
+                    "message": "Este token de recuperación ya fue utilizado",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Cuerpo demasiado grande.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "PAYLOAD_TOO_LARGE",
+                    "message": "El cuerpo supera el tamaño permitido",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo no admitida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNSUPPORTED_MEDIA_TYPE",
+                    "message": "La codificación del cuerpo no está permitida",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Contraseña fuera de la longitud permitida o igual a la anterior.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "La nueva contraseña debe tener entre 12 y 256 caracteres",
+                    "details": [
+                      {
+                        "campo": "password",
+                        "mensaje": "La contraseña debe tener entre 12 y 256 caracteres"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Se alcanzó el máximo compartido de intentos por IP.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos que deben transcurrir antes de reintentar.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "example": 60
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "message": "Demasiados intentos; intenta más tarde",
+                    "details": []
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno no esperado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Ocurrió un error interno. Intente nuevamente más tarde",
+                    "details": []
+                  }
                 }
               }
             }
@@ -4058,7 +4781,14 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Token temporal firmado obtenido en /auth/login"
+        "description": "JWT de acceso HS256 obtenido en registro, login o renovación. Se envía en Authorization como Bearer. Su vigencia predeterminada es de 900 segundos y se puede configurar con JWT_ACCESS_TTL.",
+        "bearerFormat": "JWT"
+      },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "refreshToken",
+        "description": "JWT de renovación que expide el servidor. La vigencia predeterminada es de 604800 segundos y la define JWT_REFRESH_TTL. El Path actual de la cookie es /api/auth."
       }
     },
     "schemas": {
@@ -4288,7 +5018,8 @@
         "type": "object",
         "properties": {
           "token": {
-            "type": "string"
+            "type": "string",
+            "description": "JWT de acceso que se envía como Bearer."
           },
           "tipo": {
             "type": "string",
@@ -4299,7 +5030,8 @@
           "expiraEn": {
             "type": "integer",
             "minimum": 1,
-            "example": 3600
+            "example": 900,
+            "description": "Vigencia del JWT de acceso en segundos."
           },
           "usuario": {
             "$ref": "#/components/schemas/UsuarioSeguro"
@@ -4469,7 +5201,7 @@
           "password": {
             "type": "string",
             "format": "password",
-            "minLength": 10,
+            "minLength": 12,
             "maxLength": 256
           }
         },
@@ -4768,6 +5500,107 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PerfilUsuario": {
+        "type": "object",
+        "required": [
+          "usuario"
+        ],
+        "properties": {
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioSeguro"
+          }
+        }
+      },
+      "RenovacionEntrada": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "minLength": 1,
+            "description": "JWT de renovación. Se puede enviar en el cuerpo si no se incluye la cookie."
+          }
+        }
+      },
+      "RecuperacionEntrada": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 120
+          }
+        }
+      },
+      "RecuperacionSolicitada": {
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "properties": {
+          "mensaje": {
+            "type": "string"
+          },
+          "resetToken": {
+            "type": "string",
+            "description": "Token de demostración local. Este campo se omite al configurar EXPOSE_RESET_TOKEN=false."
+          },
+          "expiraEn": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 900,
+            "description": "Vigencia en segundos, presente si la respuesta incluye un token de demostración."
+          }
+        }
+      },
+      "RestablecimientoEntrada": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "password"
+            ]
+          },
+          {
+            "required": [
+              "nuevaPassword"
+            ]
+          }
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "description": "JWT de recuperación de un solo uso previsto para el cambio de contraseña."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 256
+          },
+          "nuevaPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 12,
+            "maxLength": 256,
+            "description": "Alias que se usa si no se envía password."
+          }
+        }
+      },
+      "MensajeAutenticacion": {
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "properties": {
+          "mensaje": {
+            "type": "string"
           }
         }
       }
