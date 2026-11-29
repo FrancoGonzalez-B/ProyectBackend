@@ -18,7 +18,10 @@ const { crearAutenticacion } = require('../middlewares/auth');
 const { validarClienteCrear } = require('../dtos/ClienteDTO');
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
+const REFRESH_COOKIE_PATH = process.env.REFRESH_COOKIE_PATH || '/auth';
 const MIN_PASSWORD_LENGTH = 12;
+const DEFAULT_RESET_URL_BASE =
+  process.env.RESET_URL_BASE || 'http://localhost:3000/restablecer-password';
 
 const normalizar = (data) => ({
   ...data,
@@ -46,9 +49,29 @@ const cookieOptions = () => ({
   httpOnly: true,
   secure: process.env.COOKIE_SECURE === 'true',
   sameSite: process.env.COOKIE_SAMESITE || 'lax',
-  path: '/api/auth',
+  path: REFRESH_COOKIE_PATH,
   maxAge: DEFAULT_REFRESH_TTL * 1000,
 });
+
+const construirEnlaceRecuperacion = (rawToken) => {
+  const base = process.env.RESET_URL_BASE || DEFAULT_RESET_URL_BASE;
+  const separador = base.includes('?') ? '&' : '?';
+  return `${base}${separador}token=${encodeURIComponent(rawToken)}`;
+};
+
+const enviarCorreoRecuperacionPorDefecto = async ({
+  to,
+  resetUrl,
+  resetToken,
+  expiraEn,
+}) => {
+  if (process.env.NODE_ENV !== 'test') {
+    console.info(
+      `[correo-prueba:recuperar] para=${to} enlace=${resetUrl} expiraEn=${expiraEn}s`,
+    );
+  }
+  return { enviado: true, simulado: true, para: to, enlace: resetUrl, resetToken };
+};
 
 function crearRouterAuth({
   usuarios,
@@ -57,6 +80,7 @@ function crearRouterAuth({
   secret,
   refreshSecret,
   resetSecret,
+  enviarCorreoRecuperacion = enviarCorreoRecuperacionPorDefecto,
 } = {}) {
   const router = express.Router();
   const attempts = new Map();
@@ -243,7 +267,7 @@ function crearRouterAuth({
         secret: currentRefreshSecret(),
       });
       if (!claims) {
-        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
         return res.status(401).json({
           error: {
             code: 'UNAUTHORIZED',
@@ -267,7 +291,7 @@ function crearRouterAuth({
       const tokenHash = hashToken(rawToken);
       const stored = await repo.findByTokenHash(tokenHash);
       if (!stored) {
-        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
         return res.status(401).json({
           error: {
             code: 'UNAUTHORIZED',
@@ -279,7 +303,7 @@ function crearRouterAuth({
 
       if (stored.revokedAt) {
         await repo.revokeFamily(stored.familyId);
-        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
         return res.status(401).json({
           error: {
             code: 'TOKEN_REUSE_DETECTED',
@@ -291,7 +315,7 @@ function crearRouterAuth({
 
       if (new Date(stored.expiresAt).getTime() <= Date.now()) {
         await repo.revokeByTokenHash(tokenHash);
-        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
         return res.status(401).json({
           error: {
             code: 'UNAUTHORIZED',
@@ -304,7 +328,7 @@ function crearRouterAuth({
       const usuario = await model().findByPk(stored.userId);
       if (!usuario) {
         await repo.revokeFamily(stored.familyId);
-        res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
         return res.status(401).json({
           error: {
             code: 'UNAUTHORIZED',
@@ -314,17 +338,50 @@ function crearRouterAuth({
         });
       }
 
+      const sequelize = repo.sequelize || repo.model?.sequelize || null;
       const nuevoRefresh = signRefreshToken(usuario.id, {
         familyId: stored.familyId,
         secret: currentRefreshSecret(),
       });
-      await repo.markRotated(tokenHash, nuevoRefresh.tokenHash);
-      await repo.create({
-        userId: usuario.id,
-        tokenHash: nuevoRefresh.tokenHash,
-        familyId: nuevoRefresh.familyId,
-        expiresAt: nuevoRefresh.expiresAt,
-      });
+
+      const ejecutarRotacion = async (tx) => {
+        const txOpts = tx ? { transaction: tx } : {};
+        const rotatedCount = await repo.markRotated(
+          tokenHash,
+          nuevoRefresh.tokenHash,
+          new Date(),
+          txOpts,
+        );
+        if (!rotatedCount) {
+          return false;
+        }
+        await repo.create(
+          {
+            userId: usuario.id,
+            tokenHash: nuevoRefresh.tokenHash,
+            familyId: nuevoRefresh.familyId,
+            expiresAt: nuevoRefresh.expiresAt,
+          },
+          txOpts,
+        );
+        return true;
+      };
+
+      const rotado = sequelize
+        ? await sequelize.transaction((tx) => ejecutarRotacion(tx))
+        : await ejecutarRotacion(null);
+
+      if (!rotado) {
+        await repo.revokeFamily(stored.familyId);
+        res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
+        return res.status(401).json({
+          error: {
+            code: 'TOKEN_REUSE_DETECTED',
+            message: 'Reutilización de token detectada; sesión revocada',
+            details: [],
+          },
+        });
+      }
 
       res.cookie(REFRESH_COOKIE_NAME, nuevoRefresh.token, cookieOptions());
       return res.json({
@@ -350,7 +407,7 @@ function crearRouterAuth({
       if (repo && typeof rawToken === 'string' && rawToken) {
         await repo.revokeByTokenHash(hashToken(rawToken));
       }
-      res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+      res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
       return res.status(204).send();
     } catch (error) {
       return next(error);
@@ -397,9 +454,20 @@ function crearRouterAuth({
         });
       }
 
+      const resetUrl = construirEnlaceRecuperacion(resetPayload.token);
+      if (typeof enviarCorreoRecuperacion === 'function') {
+        await enviarCorreoRecuperacion({
+          to: usuario.email,
+          resetUrl,
+          resetToken: resetPayload.token,
+          expiraEn: resetPayload.expiraEn,
+        });
+      }
+
       const responseBody = { ...genericResponse };
       if (process.env.EXPOSE_RESET_TOKEN !== 'false') {
         responseBody.resetToken = resetPayload.token;
+        responseBody.resetUrl = resetUrl;
         responseBody.expiraEn = resetPayload.expiraEn;
       }
       return res.json(responseBody);
@@ -520,28 +588,59 @@ function crearRouterAuth({
         });
       }
 
-      const now = new Date();
-      if (storedReset && typeof storedReset.update === 'function') {
-        await storedReset.update({ usedAt: now });
-      }
-      if (resetModel && typeof resetModel.update === 'function') {
-        await resetModel.update(
-          { usedAt: now },
-          { where: { userId: usuario.id, usedAt: null } },
-        );
-      }
-
+      const sequelize =
+        resetModel?.sequelize || model()?.sequelize || null;
+      const passwordHashNuevo = await hashPassword(nuevaPassword);
       const nextVersion = (usuario.tokenVersion ?? 0) + 1;
-      await usuario.update({
-        passwordHash: await hashPassword(nuevaPassword),
-        tokenVersion: nextVersion,
-      });
+      const now = new Date();
 
-      const refreshRepo = getRefreshRepo();
-      if (refreshRepo && typeof refreshRepo.revokeAllForUser === 'function') {
-        await refreshRepo.revokeAllForUser(usuario.id);
+      const consumirYActualizar = async (tx) => {
+        const txOpts = tx ? { transaction: tx } : {};
+        if (resetModel && typeof resetModel.update === 'function') {
+          const whereClause = storedReset?.id
+            ? { id: storedReset.id, usedAt: null }
+            : { tokenHash, usedAt: null };
+          const [consumed] = await resetModel.update(
+            { usedAt: now },
+            { where: whereClause, ...txOpts },
+          );
+          if (!consumed) {
+            return false;
+          }
+          await resetModel.update(
+            { usedAt: now },
+            { where: { userId: usuario.id, usedAt: null }, ...txOpts },
+          );
+        }
+        await usuario.update(
+          {
+            passwordHash: passwordHashNuevo,
+            tokenVersion: nextVersion,
+          },
+          txOpts,
+        );
+        const refreshRepo = getRefreshRepo();
+        if (refreshRepo && typeof refreshRepo.revokeAllForUser === 'function') {
+          await refreshRepo.revokeAllForUser(usuario.id, now, txOpts);
+        }
+        return true;
+      };
+
+      const consumido = sequelize
+        ? await sequelize.transaction((tx) => consumirYActualizar(tx))
+        : await consumirYActualizar(null);
+
+      if (!consumido) {
+        return res.status(409).json({
+          error: {
+            code: 'TOKEN_ALREADY_USED',
+            message: 'Este token de recuperación ya fue utilizado',
+            details: [],
+          },
+        });
       }
-      res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
+
+      res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
 
       return res.json({
         mensaje:
