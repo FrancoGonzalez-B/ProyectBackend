@@ -1,3 +1,5 @@
+const ReglaDeNegocioViolada = require('../exceptions/ReglaDeNegocioViolada');
+
 class Producto {
   constructor({ id, nombre, precio, stock, sku, categoriaId, descripcion, estado } = {}) {
     this.id = id || null;
@@ -8,6 +10,12 @@ class Producto {
     this.categoriaId = categoriaId;
     this.descripcion = descripcion || null;
     this.estado = estado || 'DISPONIBLE';
+  }
+
+  static validarDisponibilidadDeVariante({ activo, stockVariante, cantidad }) {
+    if (!activo || stockVariante < cantidad) {
+      throw new ReglaDeNegocioViolada('No hay stock suficiente');
+    }
   }
 
   tieneStockPara(cantidad) {

@@ -46,6 +46,7 @@
         ],
         "summary": "Estado del servidor",
         "operationId": "salud",
+        "description": "Devuelve el estado del proceso HTTP. Sirve para comprobar que la API responde y no ejecuta una consulta a MySQL.",
         "responses": {
           "200": {
             "description": "Estado del servidor",
@@ -59,6 +60,9 @@
                       "example": "ok"
                     }
                   }
+                },
+                "example": {
+                  "estado": "ok"
                 }
               }
             }
@@ -133,6 +137,7 @@
         ],
         "summary": "Especificación OpenAPI",
         "operationId": "obtenerOpenApi",
+        "description": "Entrega el contrato OpenAPI en JSON. Swagger UI lo utiliza para mostrar las rutas, los parámetros y los esquemas.",
         "responses": {
           "200": {
             "description": "Especificación OpenAPI",
@@ -140,6 +145,19 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                },
+                "examples": {
+                  "fragmento": {
+                    "summary": "Inicio del documento OpenAPI",
+                    "value": {
+                      "openapi": "3.0.3",
+                      "info": {
+                        "title": "API de tienda de ropa",
+                        "version": "1.1.0",
+                        "description": "GET de catálogo públicos; escrituras y CRUD clientes requieren admin. Customer sólo opera pedidos propios. Inventario por variante. No incluye pasarela de pagos."
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -214,6 +232,7 @@
         ],
         "summary": "Documentación de API",
         "operationId": "documentacion",
+        "description": "Abre Swagger UI. El navegador carga el contrato desde /openapi.json y puede ejecutar las solicitudes contra el mismo servidor.",
         "responses": {
           "200": {
             "description": "Documentación HTML",
@@ -221,6 +240,12 @@
               "text/html": {
                 "schema": {
                   "type": "string"
+                },
+                "examples": {
+                  "fragmento": {
+                    "summary": "Contenedor HTML de Swagger UI",
+                    "value": "<div id=\"swagger-ui\"></div>"
+                  }
                 }
               }
             }
@@ -235,13 +260,20 @@
         ],
         "summary": "Registrar customer",
         "operationId": "registrarUsuario",
-        "description": "Fuerza rol customer. Almacena contraseña como hash scrypt. No devuelve passwordHash.",
+        "description": "Crea una cuenta con rol customer y devuelve un token y los datos públicos del perfil. Envía nombre, correo, teléfono, dirección y contraseña. La API guarda el hash de la contraseña.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Registro"
+              },
+              "example": {
+                "nombre": "Cliente Ejemplo",
+                "email": "cliente@example.test",
+                "telefono": "+56912345678",
+                "direccion": "Calle Ejemplo 123",
+                "password": "ContrasenaDeEjemplo123"
               }
             }
           }
@@ -253,6 +285,17 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Sesion"
+                },
+                "example": {
+                  "token": "TOKEN_DE_EJEMPLO",
+                  "tipo": "Bearer",
+                  "expiraEn": 3600,
+                  "usuario": {
+                    "id": 7,
+                    "nombre": "Cliente Ejemplo",
+                    "email": "cliente@example.test",
+                    "role": "customer"
+                  }
                 }
               }
             }
@@ -289,6 +332,16 @@
           },
           "413": {
             "description": "Cuerpo JSON demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
             "content": {
               "application/json": {
                 "schema": {
@@ -337,13 +390,17 @@
         ],
         "summary": "Iniciar sesión",
         "operationId": "iniciarSesion",
-        "description": "Token firmado temporal de una hora. Authorization: Bearer <token>.",
+        "description": "Valida el correo y la contraseña y devuelve un token firmado válido por una hora. Envía ese token como Bearer en el encabezado Authorization de las operaciones protegidas.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Login"
+              },
+              "example": {
+                "email": "cliente@example.test",
+                "password": "ContrasenaDeEjemplo123"
               }
             }
           }
@@ -355,6 +412,17 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Sesion"
+                },
+                "example": {
+                  "token": "TOKEN_DE_EJEMPLO",
+                  "tipo": "Bearer",
+                  "expiraEn": 3600,
+                  "usuario": {
+                    "id": 7,
+                    "nombre": "Cliente Ejemplo",
+                    "email": "cliente@example.test",
+                    "role": "customer"
+                  }
                 }
               }
             }
@@ -375,6 +443,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Credenciales inválidas",
+                    "details": []
+                  }
                 }
               }
             }
@@ -401,6 +476,16 @@
           },
           "413": {
             "description": "Cuerpo JSON demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
             "content": {
               "application/json": {
                 "schema": {
@@ -449,6 +534,7 @@
         ],
         "summary": "Listar categorias",
         "operationId": "listarCategoria",
+        "description": "Devuelve las categorías registradas con su nombre, descripción y estado activo. La consulta es pública y el resultado es una lista.",
         "responses": {
           "200": {
             "description": "Listar categorias",
@@ -459,7 +545,15 @@
                   "items": {
                     "$ref": "#/components/schemas/Categoria"
                   }
-                }
+                },
+                "example": [
+                  {
+                    "id": 1,
+                    "nombre": "Poleras",
+                    "descripcion": "Poleras de algodón",
+                    "activa": true
+                  }
+                ]
               }
             }
           },
@@ -531,6 +625,7 @@
         ],
         "summary": "Crear Categoria (admin)",
         "operationId": "crearCategoria",
+        "description": "Registra una categoría nueva. Envía el nombre y, opcionalmente, una descripción y el estado activo. Solo un administrador puede crearla.",
         "security": [
           {
             "bearerAuth": []
@@ -542,6 +637,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CategoriaEntrada"
+              },
+              "example": {
+                "nombre": "Poleras",
+                "descripcion": "Poleras de algodón",
+                "activa": true
               }
             }
           }
@@ -553,6 +653,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Categoria"
+                },
+                "example": {
+                  "id": 1,
+                  "nombre": "Poleras",
+                  "descripcion": "Poleras de algodón",
+                  "activa": true
                 }
               }
             }
@@ -617,6 +723,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -647,6 +763,7 @@
         ],
         "summary": "Obtener Categoria",
         "operationId": "obtenerCategoria",
+        "description": "Consulta una categoría por el ID de la ruta. Devuelve 404 si ese ID no existe.",
         "responses": {
           "200": {
             "description": "Obtener Categoria",
@@ -654,6 +771,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Categoria"
+                },
+                "example": {
+                  "id": 1,
+                  "nombre": "Poleras",
+                  "descripcion": "Poleras de algodón",
+                  "activa": true
                 }
               }
             }
@@ -726,6 +849,7 @@
         ],
         "summary": "Actualizar Categoria (admin)",
         "operationId": "actualizarCategoria",
+        "description": "Actualiza el nombre, la descripción y el estado activo de la categoría indicada. Esta operación requiere un administrador y aplica las mismas validaciones que la creación.",
         "security": [
           {
             "bearerAuth": []
@@ -737,6 +861,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CategoriaEntrada"
+              },
+              "example": {
+                "nombre": "Poleras",
+                "descripcion": "Poleras de algodón y mezclas",
+                "activa": true
               }
             }
           }
@@ -748,6 +877,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Categoria"
+                },
+                "example": {
+                  "id": 1,
+                  "nombre": "Poleras",
+                  "descripcion": "Poleras de algodón y mezclas",
+                  "activa": true
                 }
               }
             }
@@ -812,6 +947,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -840,6 +985,7 @@
         ],
         "summary": "Eliminar Categoria sin referencias (admin)",
         "operationId": "eliminarCategoria",
+        "description": "Elimina la categoría indicada si no tiene productos asociados. Requiere un administrador. Si existen dependencias, devuelve un conflicto.",
         "security": [
           {
             "bearerAuth": []
@@ -895,6 +1041,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICTO_ESTADO",
+                    "message": "No se puede eliminar la categoría porque tiene productos asociados",
+                    "details": [
+                      {
+                        "campo": "categoriaId",
+                        "valor": 1
+                      }
+                    ]
+                  }
                 }
               }
             }
@@ -940,7 +1098,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 1
         }
       ]
     },
@@ -951,6 +1110,7 @@
         ],
         "summary": "Listar productos",
         "operationId": "listarProducto",
+        "description": "Busca productos por categoría, estado o texto en el nombre. Permite elegir la columna y dirección de orden. Devuelve los resultados de la página solicitada y los totales de la consulta.",
         "responses": {
           "200": {
             "description": "Listar productos",
@@ -958,6 +1118,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginaProductos"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 3,
+                      "nombre": "Polera básica",
+                      "precio": 12990,
+                      "stock": 10,
+                      "sku": "POL-001",
+                      "categoriaId": 1,
+                      "descripcion": "Polera de algodón",
+                      "estado": "DISPONIBLE",
+                      "variantes": [
+                        {
+                          "id": 11,
+                          "sku": "BASE-POL-001",
+                          "talla": "UNICA",
+                          "color": "ESTANDAR",
+                          "stock": 10,
+                          "precio": null
+                        }
+                      ],
+                      "slug": "polera-basica-1234abcd"
+                    }
+                  ],
+                  "total": 1,
+                  "pagina": 1,
+                  "limite": 10,
+                  "totalPaginas": 1
                 }
               }
             }
@@ -1030,7 +1219,8 @@
             "schema": {
               "type": "integer",
               "minimum": 1
-            }
+            },
+            "example": 1
           },
           {
             "name": "estado",
@@ -1042,7 +1232,8 @@
                 "AGOTADO",
                 "DESCONTINUADO"
               ]
-            }
+            },
+            "example": "DISPONIBLE"
           },
           {
             "name": "buscar",
@@ -1050,7 +1241,8 @@
             "schema": {
               "type": "string",
               "maxLength": 150
-            }
+            },
+            "example": "polera"
           },
           {
             "name": "ordenarPor",
@@ -1066,7 +1258,8 @@
                 "stock"
               ],
               "default": "id"
-            }
+            },
+            "example": "precio"
           },
           {
             "name": "descendente",
@@ -1074,7 +1267,8 @@
             "schema": {
               "type": "boolean",
               "default": false
-            }
+            },
+            "example": true
           },
           {
             "name": "pagina",
@@ -1084,7 +1278,8 @@
               "minimum": 1,
               "default": 1
             },
-            "description": "Debe generar un offset entero seguro dentro del límite permitido"
+            "description": "Debe generar un offset entero seguro dentro del límite permitido",
+            "example": 1
           },
           {
             "name": "limite",
@@ -1094,7 +1289,8 @@
               "minimum": 1,
               "maximum": 100,
               "default": 10
-            }
+            },
+            "example": 10
           }
         ]
       },
@@ -1104,7 +1300,7 @@
         ],
         "summary": "Crear Producto (admin)",
         "operationId": "crearProducto",
-        "description": "Crea una variante estándar con el stock inicial. El stock total deriva de variantes.",
+        "description": "Registra un producto en una categoría existente y crea una variante estándar con el inventario inicial. El total disponible se deriva de las variantes. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -1116,6 +1312,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ProductoEntrada"
+              },
+              "example": {
+                "nombre": "Polera básica",
+                "precio": 12990,
+                "stock": 10,
+                "sku": "POL-001",
+                "categoriaId": 1,
+                "descripcion": "Polera de algodón",
+                "estado": "DISPONIBLE"
               }
             }
           }
@@ -1127,6 +1332,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Producto"
+                },
+                "example": {
+                  "id": 3,
+                  "nombre": "Polera básica",
+                  "precio": 12990,
+                  "stock": 10,
+                  "sku": "POL-001",
+                  "categoriaId": 1,
+                  "descripcion": "Polera de algodón",
+                  "estado": "DISPONIBLE",
+                  "variantes": [
+                    {
+                      "id": 11,
+                      "sku": "BASE-POL-001",
+                      "talla": "UNICA",
+                      "color": "ESTANDAR",
+                      "stock": 10,
+                      "precio": null
+                    }
+                  ],
+                  "slug": "polera-basica-1234abcd"
                 }
               }
             }
@@ -1191,6 +1417,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -1221,6 +1457,7 @@
         ],
         "summary": "Obtener Producto",
         "operationId": "obtenerProducto",
+        "description": "Devuelve el producto identificado en la ruta, con su estado, inventario total y variantes asociadas. La consulta es pública.",
         "responses": {
           "200": {
             "description": "Obtener Producto",
@@ -1228,6 +1465,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Producto"
+                },
+                "example": {
+                  "id": 3,
+                  "nombre": "Polera básica",
+                  "precio": 12990,
+                  "stock": 10,
+                  "sku": "POL-001",
+                  "categoriaId": 1,
+                  "descripcion": "Polera de algodón",
+                  "estado": "DISPONIBLE",
+                  "variantes": [
+                    {
+                      "id": 11,
+                      "sku": "BASE-POL-001",
+                      "talla": "UNICA",
+                      "color": "ESTANDAR",
+                      "stock": 10,
+                      "precio": null
+                    }
+                  ],
+                  "slug": "polera-basica-1234abcd"
                 }
               }
             }
@@ -1300,7 +1558,7 @@
         ],
         "summary": "Actualizar Producto (admin)",
         "operationId": "actualizarProducto",
-        "description": "Con una variante ajusta su stock. Con varias, cambiar el total devuelve 409: editar variantes individualmente.",
+        "description": "Actualiza el producto indicado. Con una variante se puede ajustar su stock. Con varias variantes, cambia el inventario de cada una mediante su propia operación. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -1312,6 +1570,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ProductoEntrada"
+              },
+              "example": {
+                "nombre": "Polera básica",
+                "precio": 12990,
+                "stock": 12,
+                "sku": "POL-001",
+                "categoriaId": 1,
+                "descripcion": "Polera de algodón",
+                "estado": "DISPONIBLE"
               }
             }
           }
@@ -1323,6 +1590,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Producto"
+                },
+                "example": {
+                  "id": 3,
+                  "nombre": "Polera básica",
+                  "precio": 12990,
+                  "stock": 12,
+                  "sku": "POL-001",
+                  "categoriaId": 1,
+                  "descripcion": "Polera de algodón",
+                  "estado": "DISPONIBLE",
+                  "variantes": [
+                    {
+                      "id": 11,
+                      "sku": "BASE-POL-001",
+                      "talla": "UNICA",
+                      "color": "ESTANDAR",
+                      "stock": 12,
+                      "precio": null
+                    }
+                  ],
+                  "slug": "polera-basica-1234abcd"
                 }
               }
             }
@@ -1387,6 +1675,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -1415,6 +1713,7 @@
         ],
         "summary": "Eliminar Producto sin referencias (admin)",
         "operationId": "eliminarProducto",
+        "description": "Elimina el producto indicado si sus referencias permiten el borrado. Requiere un administrador y responde sin cuerpo cuando finaliza.",
         "security": [
           {
             "bearerAuth": []
@@ -1460,6 +1759,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RECURSO_NO_ENCONTRADO",
+                    "message": "No existe un producto con el ID solicitado",
+                    "details": [
+                      {
+                        "campo": "productoId",
+                        "valor": 3
+                      }
+                    ]
+                  }
                 }
               }
             }
@@ -1515,7 +1826,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 3
         }
       ]
     },
@@ -1526,6 +1838,7 @@
         ],
         "summary": "Listar clientes (admin)",
         "operationId": "listarCliente",
+        "description": "Devuelve los registros de clientes con sus datos de contacto. Solo un administrador puede consultar la lista.",
         "security": [
           {
             "bearerAuth": []
@@ -1541,7 +1854,16 @@
                   "items": {
                     "$ref": "#/components/schemas/Cliente"
                   }
-                }
+                },
+                "example": [
+                  {
+                    "id": 7,
+                    "nombre": "Cliente Ejemplo",
+                    "email": "cliente@example.test",
+                    "telefono": "+56912345678",
+                    "direccion": "Calle Ejemplo 123"
+                  }
+                ]
               }
             }
           },
@@ -1633,7 +1955,7 @@
         ],
         "summary": "Crear Cliente (admin)",
         "operationId": "crearCliente",
-        "description": "Cliente administrativo; para crear cuenta con contraseña usar /auth/registro.",
+        "description": "Agrega un registro administrativo de cliente sin contraseña. La creación de una cuenta con contraseña se realiza en /auth/registro. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -1645,6 +1967,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ClienteEntrada"
+              },
+              "example": {
+                "nombre": "Cliente Ejemplo",
+                "email": "cliente@example.test",
+                "telefono": "+56912345678",
+                "direccion": "Calle Ejemplo 123"
               }
             }
           }
@@ -1656,6 +1984,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Cliente"
+                },
+                "example": {
+                  "id": 7,
+                  "nombre": "Cliente Ejemplo",
+                  "email": "cliente@example.test",
+                  "telefono": "+56912345678",
+                  "direccion": "Calle Ejemplo 123"
                 }
               }
             }
@@ -1720,6 +2055,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -1750,6 +2095,7 @@
         ],
         "summary": "Obtener Cliente (admin)",
         "operationId": "obtenerCliente",
+        "description": "Consulta por ID un registro de cliente y devuelve sus datos de contacto. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -1762,6 +2108,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Cliente"
+                },
+                "example": {
+                  "id": 7,
+                  "nombre": "Cliente Ejemplo",
+                  "email": "cliente@example.test",
+                  "telefono": "+56912345678",
+                  "direccion": "Calle Ejemplo 123"
                 }
               }
             }
@@ -1854,6 +2207,7 @@
         ],
         "summary": "Actualizar Cliente (admin)",
         "operationId": "actualizarCliente",
+        "description": "Actualiza el nombre, correo, teléfono y dirección del cliente indicado. Requiere un administrador y conserva la unicidad del correo.",
         "security": [
           {
             "bearerAuth": []
@@ -1865,6 +2219,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ClienteEntrada"
+              },
+              "example": {
+                "nombre": "Cliente Ejemplo",
+                "email": "cliente@example.test",
+                "telefono": "+56912345678",
+                "direccion": "Calle Ejemplo 456"
               }
             }
           }
@@ -1876,6 +2236,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Cliente"
+                },
+                "example": {
+                  "id": 7,
+                  "nombre": "Cliente Ejemplo",
+                  "email": "cliente@example.test",
+                  "telefono": "+56912345678",
+                  "direccion": "Calle Ejemplo 456"
                 }
               }
             }
@@ -1940,6 +2307,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -1968,6 +2345,7 @@
         ],
         "summary": "Eliminar Cliente sin referencias (admin)",
         "operationId": "eliminarCliente",
+        "description": "Elimina el cliente identificado en la ruta si no tiene pedidos asociados. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -2023,6 +2401,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT_STATE",
+                    "message": "El registro está relacionado con otros datos y no se puede modificar",
+                    "details": []
+                  }
                 }
               }
             }
@@ -2068,7 +2453,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 7
         }
       ]
     },
@@ -2079,6 +2465,7 @@
         ],
         "summary": "Listar variantes",
         "operationId": "listarVariantes",
+        "description": "Devuelve el inventario por talla y color del producto indicado. El precio nulo representa una variante que usa el precio base del producto.",
         "responses": {
           "200": {
             "description": "Listar variantes",
@@ -2089,7 +2476,25 @@
                   "items": {
                     "$ref": "#/components/schemas/Variante"
                   }
-                }
+                },
+                "example": [
+                  {
+                    "id": 11,
+                    "sku": "BASE-POL-001",
+                    "talla": "UNICA",
+                    "color": "ESTANDAR",
+                    "stock": 10,
+                    "precio": null
+                  },
+                  {
+                    "id": 12,
+                    "sku": "POL-001-M-NEG",
+                    "talla": "M",
+                    "color": "Negro",
+                    "stock": 4,
+                    "precio": 14990
+                  }
+                ]
               }
             }
           },
@@ -2161,6 +2566,7 @@
         ],
         "summary": "Crear variante (admin)",
         "operationId": "crearVariante",
+        "description": "Agrega una variante al producto indicado con SKU, talla, color, stock y un precio opcional. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -2172,6 +2578,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VarianteEntrada"
+              },
+              "example": {
+                "sku": "POL-001-M-NEG",
+                "talla": "M",
+                "color": "Negro",
+                "stock": 4,
+                "precio": 14990
               }
             }
           }
@@ -2183,6 +2596,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Variante"
+                },
+                "example": {
+                  "id": 12,
+                  "sku": "POL-001-M-NEG",
+                  "talla": "M",
+                  "color": "Negro",
+                  "stock": 4,
+                  "precio": 14990
                 }
               }
             }
@@ -2239,6 +2660,16 @@
           },
           "413": {
             "description": "Cuerpo JSON demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
             "content": {
               "application/json": {
                 "schema": {
@@ -2278,7 +2709,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 3
         }
       ]
     },
@@ -2289,6 +2721,7 @@
         ],
         "summary": "Actualizar variante (admin)",
         "operationId": "actualizarVariante",
+        "description": "Actualiza la variante seleccionada dentro del producto indicado. Envía SKU, talla, color y stock. Un precio nulo hace que se utilice el precio del producto. Requiere un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -2300,6 +2733,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VarianteEntrada"
+              },
+              "example": {
+                "sku": "POL-001-M-NEG",
+                "talla": "M",
+                "color": "Negro",
+                "stock": 6,
+                "precio": 14990
               }
             }
           }
@@ -2311,6 +2751,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Variante"
+                },
+                "example": {
+                  "id": 12,
+                  "sku": "POL-001-M-NEG",
+                  "talla": "M",
+                  "color": "Negro",
+                  "stock": 6,
+                  "precio": 14990
                 }
               }
             }
@@ -2375,6 +2823,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -2403,6 +2861,7 @@
         ],
         "summary": "Eliminar variante sin referencias (admin)",
         "operationId": "eliminarVariante",
+        "description": "Elimina la variante indicada si no tiene detalles de pedido asociados. Requiere un administrador y responde sin cuerpo al completar el borrado.",
         "security": [
           {
             "bearerAuth": []
@@ -2458,6 +2917,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT_STATE",
+                    "message": "El registro está relacionado con otros datos y no se puede modificar",
+                    "details": []
+                  }
                 }
               }
             }
@@ -2503,7 +2969,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 3
         },
         {
           "name": "varianteId",
@@ -2513,7 +2980,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 12
         }
       ]
     },
@@ -2524,7 +2992,7 @@
         ],
         "summary": "Listar pedidos autorizados",
         "operationId": "listarPedidos",
-        "description": "Customer sólo ve pedidos propios. Admin puede consultar todos.",
+        "description": "Lista pedidos con filtro opcional por estado. El cliente ve su propio historial. Un administrador puede consultar todos los pedidos o filtrar por cliente.",
         "security": [
           {
             "bearerAuth": []
@@ -2540,7 +3008,27 @@
                   "items": {
                     "$ref": "#/components/schemas/Pedido"
                   }
-                }
+                },
+                "example": [
+                  {
+                    "id": 21,
+                    "clienteId": 7,
+                    "direccionEnvio": "Calle Ejemplo 123",
+                    "estado": "PENDIENTE",
+                    "fecha": "2026-11-28T15:00:00.000Z",
+                    "total": 25980,
+                    "detalles": [
+                      {
+                        "id": 31,
+                        "pedidoId": 21,
+                        "productoId": 3,
+                        "varianteId": 11,
+                        "cantidad": 2,
+                        "precioUnitario": 12990
+                      }
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -2632,14 +3120,16 @@
             "schema": {
               "type": "integer",
               "minimum": 1
-            }
+            },
+            "example": 7
           },
           {
             "name": "estado",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/EstadoPedido"
-            }
+            },
+            "example": "PENDIENTE"
           }
         ]
       },
@@ -2649,7 +3139,7 @@
         ],
         "summary": "Crear pedido atómicamente",
         "operationId": "crearPedido",
-        "description": "Los precios se obtienen de la base. Customer sólo compra con su propio clienteId. Pedido, detalles y descuento de variantes se guardan en una única transacción.",
+        "description": "Crea un pedido pendiente a partir del cliente y los detalles solicitados. Los precios se obtienen de la base de datos. El pedido, los detalles y el descuento de stock se guardan en una transacción. Un cliente solo puede comprar para sí mismo.",
         "security": [
           {
             "bearerAuth": []
@@ -2661,6 +3151,17 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PedidoEntrada"
+              },
+              "example": {
+                "clienteId": 7,
+                "direccionEnvio": "Calle Ejemplo 123",
+                "detalles": [
+                  {
+                    "productoId": 3,
+                    "varianteId": 11,
+                    "cantidad": 2
+                  }
+                ]
               }
             }
           }
@@ -2672,6 +3173,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pedido"
+                },
+                "example": {
+                  "id": 21,
+                  "clienteId": 7,
+                  "direccionEnvio": "Calle Ejemplo 123",
+                  "estado": "PENDIENTE",
+                  "fecha": "2026-11-28T15:00:00.000Z",
+                  "total": 25980,
+                  "detalles": [
+                    {
+                      "id": 31,
+                      "pedidoId": 21,
+                      "productoId": 3,
+                      "varianteId": 11,
+                      "cantidad": 2,
+                      "precioUnitario": 12990
+                    }
+                  ]
                 }
               }
             }
@@ -2682,6 +3201,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "REGLA_NEGOCIO_VIOLADA",
+                    "message": "No hay stock suficiente",
+                    "details": []
+                  }
                 }
               }
             }
@@ -2728,6 +3254,16 @@
           },
           "413": {
             "description": "Cuerpo JSON demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
             "content": {
               "application/json": {
                 "schema": {
@@ -2766,6 +3302,7 @@
         ],
         "summary": "Obtener pedido propio o como admin",
         "operationId": "obtenerPedido",
+        "description": "Devuelve el pedido y sus detalles por ID. Puede consultarlo el cliente propietario o un administrador.",
         "security": [
           {
             "bearerAuth": []
@@ -2778,6 +3315,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pedido"
+                },
+                "example": {
+                  "id": 21,
+                  "clienteId": 7,
+                  "direccionEnvio": "Calle Ejemplo 123",
+                  "estado": "PENDIENTE",
+                  "fecha": "2026-11-28T15:00:00.000Z",
+                  "total": 25980,
+                  "detalles": [
+                    {
+                      "id": 31,
+                      "pedidoId": 21,
+                      "productoId": 3,
+                      "varianteId": 11,
+                      "cantidad": 2,
+                      "precioUnitario": 12990
+                    }
+                  ]
                 }
               }
             }
@@ -2873,7 +3428,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 21
         }
       ]
     },
@@ -2884,7 +3440,7 @@
         ],
         "summary": "Avanzar estado (admin)",
         "operationId": "cambiarEstadoPedido",
-        "description": "PENDIENTE→CONFIRMADO→ENVIADO→ENTREGADO. Cancelar mediante el endpoint específico.",
+        "description": "Avanza un pedido al siguiente estado permitido en la secuencia PENDIENTE, CONFIRMADO, ENVIADO y ENTREGADO. Requiere un administrador. La cancelación tiene su propia operación.",
         "security": [
           {
             "bearerAuth": []
@@ -2896,6 +3452,9 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CambioEstado"
+              },
+              "example": {
+                "estado": "CONFIRMADO"
               }
             }
           }
@@ -2907,6 +3466,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pedido"
+                },
+                "example": {
+                  "id": 21,
+                  "clienteId": 7,
+                  "direccionEnvio": "Calle Ejemplo 123",
+                  "estado": "CONFIRMADO",
+                  "fecha": "2026-11-28T15:00:00.000Z",
+                  "total": 25980,
+                  "detalles": [
+                    {
+                      "id": 31,
+                      "pedidoId": 21,
+                      "productoId": 3,
+                      "varianteId": 11,
+                      "cantidad": 2,
+                      "precioUnitario": 12990
+                    }
+                  ]
                 }
               }
             }
@@ -2971,6 +3548,16 @@
               }
             }
           },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validación del DTO",
             "content": {
@@ -3002,7 +3589,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 21
         }
       ]
     },
@@ -3013,7 +3601,7 @@
         ],
         "summary": "Cancelar pedido pendiente propio o como admin",
         "operationId": "cancelarPedido",
-        "description": "Repone cada variante una sola vez dentro de la misma transacción. Repetir, incluso concurrentemente, devuelve 409 sin duplicar stock.",
+        "description": "Cancela un pedido pendiente y repone el inventario en la misma transacción. Puede hacerlo el cliente propietario o un administrador. Repetir la cancelación produce un conflicto.",
         "security": [
           {
             "bearerAuth": []
@@ -3026,6 +3614,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pedido"
+                },
+                "example": {
+                  "id": 21,
+                  "clienteId": 7,
+                  "direccionEnvio": "Calle Ejemplo 123",
+                  "estado": "CANCELADO",
+                  "fecha": "2026-11-28T15:00:00.000Z",
+                  "total": 25980,
+                  "detalles": [
+                    {
+                      "id": 31,
+                      "pedidoId": 21,
+                      "productoId": 3,
+                      "varianteId": 11,
+                      "cantidad": 2,
+                      "precioUnitario": 12990
+                    }
+                  ]
                 }
               }
             }
@@ -3121,7 +3727,8 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          }
+          },
+          "example": 21
         }
       ]
     },
@@ -3131,8 +3738,8 @@
           "Administración de tablas"
         ],
         "operationId": "crearTablaPersonalizada",
+        "description": "Crea una tabla física y registra su definición. La tabla recibe id, createdAt y updatedAt y un nombre con prefijo personalizada_. Requiere un administrador. La operación crea la estructura de la tabla.",
         "summary": "Crear una tabla nueva en MySQL",
-        "description": "Crea la estructura y registra la definición. Se añaden id, createdAt y updatedAt automáticamente. El nombre físico comienza por personalizada_. Un nombre ya usado se rechaza y no se sobrescribe. Esta operación no crea registros ni un CRUD genérico para la tabla.",
         "security": [
           {
             "bearerAuth": []
@@ -3176,6 +3783,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TablaPersonalizada"
+                },
+                "example": {
+                  "nombre": "personalizada_promociones",
+                  "definicion": {
+                    "nombre": "personalizada_promociones",
+                    "columnas": [
+                      {
+                        "nombre": "titulo",
+                        "tipo": "texto",
+                        "longitud": 150,
+                        "obligatorio": true
+                      },
+                      {
+                        "nombre": "descuento",
+                        "tipo": "decimal",
+                        "obligatorio": true
+                      },
+                      {
+                        "nombre": "activa",
+                        "tipo": "booleano",
+                        "obligatorio": false
+                      }
+                    ]
+                  },
+                  "estado": "creada",
+                  "error": null,
+                  "creadorId": 1,
+                  "createdAt": "2026-11-28T15:00:00.000Z",
+                  "updatedAt": "2026-11-28T15:00:00.000Z"
                 }
               }
             }
@@ -3219,6 +3855,26 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Cuerpo JSON demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Codificación del cuerpo JSON no permitida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -3227,6 +3883,7 @@
           "Administración de tablas"
         ],
         "operationId": "listarTablasPersonalizadas",
+        "description": "Devuelve las definiciones registradas de tablas personalizadas y su estado de creación. Requiere un administrador.",
         "summary": "Consultar tablas creadas y sus definiciones",
         "security": [
           {
@@ -3243,7 +3900,38 @@
                   "items": {
                     "$ref": "#/components/schemas/TablaPersonalizada"
                   }
-                }
+                },
+                "example": [
+                  {
+                    "nombre": "personalizada_promociones",
+                    "definicion": {
+                      "nombre": "personalizada_promociones",
+                      "columnas": [
+                        {
+                          "nombre": "titulo",
+                          "tipo": "texto",
+                          "longitud": 150,
+                          "obligatorio": true
+                        },
+                        {
+                          "nombre": "descuento",
+                          "tipo": "decimal",
+                          "obligatorio": true
+                        },
+                        {
+                          "nombre": "activa",
+                          "tipo": "booleano",
+                          "obligatorio": false
+                        }
+                      ]
+                    },
+                    "estado": "creada",
+                    "error": null,
+                    "creadorId": 1,
+                    "createdAt": "2026-11-28T15:00:00.000Z",
+                    "updatedAt": "2026-11-28T15:00:00.000Z"
+                  }
+                ]
               }
             }
           },
@@ -3276,8 +3964,8 @@
           "Administración de tablas"
         ],
         "operationId": "exportarMigracionTabla",
+        "description": "Devuelve un nombre de archivo y el código de una migración para una tabla personalizada creada. Guarda el contenido en database/migrations con el nombre recibido. Requiere un administrador.",
         "summary": "Exportar la definición como migración JavaScript",
-        "description": "Guardar contenido en database/migrations con el nombre indicado en archivo y versionarlo en Git. La migración admite una tabla ya creada con la misma estructura; no borra tablas ni registros.",
         "security": [
           {
             "bearerAuth": []
@@ -3313,6 +4001,10 @@
                       "type": "string"
                     }
                   }
+                },
+                "example": {
+                  "archivo": "20261128150000-create-personalizada_promociones.js",
+                  "contenido": "'use strict';\nconst definition = {\n  \"nombre\": \"personalizada_promociones\",\n  \"columnas\": [\n    {\n      \"nombre\": \"titulo\",\n      \"tipo\": \"texto\",\n      \"longitud\": 150,\n      \"obligatorio\": true\n    },\n    {\n      \"nombre\": \"descuento\",\n      \"tipo\": \"decimal\",\n      \"obligatorio\": true\n    },\n    {\n      \"nombre\": \"activa\",\n      \"tipo\": \"booleano\",\n      \"obligatorio\": false\n    }\n  ]\n};\nmodule.exports = {\n  async up(q, S) {\n    const tables = await q.showAllTables();\n    if (!tables.includes(definition.nombre)) await q.createTable(definition.nombre, {\n      id: { type: S.INTEGER, primaryKey: true, autoIncrement: true, allowNull: false },\n      \"titulo\": { type: S.STRING(150), allowNull: false },\n      \"descuento\": { type: S.DECIMAL(14, 2), allowNull: false },\n      \"activa\": { type: S.BOOLEAN, allowNull: true },\n      createdAt: { type: S.DATE, allowNull: false, defaultValue: S.literal('CURRENT_TIMESTAMP') },\n      updatedAt: { type: S.DATE, allowNull: false, defaultValue: S.literal('CURRENT_TIMESTAMP') }\n    });\n    const schema = await q.describeTable(definition.nombre);\n    const checks = [{\"name\":\"titulo\",\"nullable\":false,\"pattern\":\"^VARCHAR\\\\(150\\\\)$\"},{\"name\":\"descuento\",\"nullable\":false,\"pattern\":\"^DECIMAL\\\\(14,2\\\\)$\"},{\"name\":\"activa\",\"nullable\":true,\"pattern\":\"^TINYINT\\\\(1\\\\)$\"}];\n    if (!((function schemaMatches(schema, checks) {\r\n  return (\r\n    Object.keys(schema).length === checks.length + 3 &&\r\n    schema.id?.primaryKey === true &&\r\n    schema.createdAt &&\r\n    schema.updatedAt &&\r\n    checks.every(\r\n      (c) =>\r\n        schema[c.name] &&\r\n        new RegExp(c.pattern, 'i').test(schema[c.name].type) &&\r\n        schema[c.name].allowNull === c.nullable,\r\n    )\r\n  );\r\n})(schema, checks))) throw new Error('La tabla existente tiene otra estructura');\n    const [rows] = await q.sequelize.query('SELECT nombre FROM tablas_personalizadas WHERE nombre=:nombre', { replacements: { nombre: definition.nombre } });\n    if (!rows.length) await q.bulkInsert('tablas_personalizadas', [{ nombre: definition.nombre, definicion: JSON.stringify(definition), estado: 'creada', creadorId: null, createdAt: new Date(), updatedAt: new Date() }]);\n  },\n  async down() { throw new Error('Revertir mediante una migración explícita con respaldo; esta tabla puede contener datos'); }\n};\n"
                 }
               }
             }
@@ -3486,7 +4178,7 @@
         "properties": {
           "sku": {
             "type": "string",
-            "minLength": 3,
+            "minLength": 1,
             "maxLength": 80
           },
           "talla": {
@@ -3820,7 +4512,7 @@
           },
           "sku": {
             "type": "string",
-            "minLength": 3,
+            "minLength": 1,
             "maxLength": 80
           },
           "talla": {
@@ -3860,6 +4552,11 @@
             "minLength": 2,
             "maxLength": 150
           },
+          "slug": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Identificador legible generado para el producto"
+          },
           "precio": {
             "type": "number",
             "minimum": 0.01,
@@ -3869,7 +4566,7 @@
           "stock": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100000
+            "description": "Suma de las existencias de todas las variantes"
           },
           "sku": {
             "type": "string",
