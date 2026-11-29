@@ -1,4 +1,4 @@
-const { DataTypes } = require('sequelize');
+﻿const { DataTypes } = require('sequelize');
 const { sequelize } = require('../database');
 
 const Usuario = sequelize.define('Usuario', {
@@ -10,6 +10,7 @@ const Usuario = sequelize.define('Usuario', {
   role: { type: DataTypes.ENUM('customer', 'admin'), allowNull: false, defaultValue: 'customer' },
   telefono: { type: DataTypes.STRING(30), allowNull: true },
   direccion: { type: DataTypes.STRING(500), allowNull: true },
+  tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
 }, {
   tableName: 'users',
   timestamps: true,

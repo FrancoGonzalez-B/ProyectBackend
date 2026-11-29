@@ -1,5 +1,23 @@
 # Evidencia de ejecución
 
+## Recuperación de las Entregas I y II
+
+El 28 de noviembre de 2026 se comprobó el commit `a1e9756` en la rama `fgonzalez-basededatos`. Entorno: Windows, Node.js 24.22.3, npm 10.9.4 y MariaDB 11.4.10. Se usó una instancia local aislada y bases nuevas con prefijo `tiendatest_`.
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| `npm ci` | Instaló las dependencias del archivo de bloqueo. |
+| `npm test` | 25 pruebas aprobadas, 0 fallidas. Incluye producto inactivo, stock insuficiente y stock exactamente igual a la cantidad pedida. |
+| `npm run db:create`, `npm run db:migrate`, `npm run db:seed` | Una base nueva, 7 migraciones aplicadas y 2 seeders ejecutados. |
+| `npm run auth:create-admin` y arranque de `app.js` | Cuenta de demostración creada. `GET /salud`, `GET /openapi.json` y `GET /api-docs/` respondieron 200. |
+| Persistencia después de reiniciar la API | Creación de categoría 201. Se cerró el proceso, se inició otro contra la misma base y se leyó la categoría con 200. La eliminación de limpieza devolvió 204. |
+| `npm run db:verify` | Sin inconsistencias en stock, SKU, totales, estados, referencias ni variantes históricas sin asignar en la base de demostración. |
+| `npm run test:integration` | 21 de 21 comprobaciones aprobadas. Cubrió CRUD, filtros con orden y paginación, errores JSON, permisos, descuento y reversión de inventario, compras concurrentes, seeders y migración de datos anteriores. |
+
+Para repetir la prueba de persistencia con la [colección Postman](pruebas.postman_collection.json), ejecuta los casos 10 y 11, reinicia solo el proceso de la API, consulta con el caso 12 y borra el dato temporal con el caso 13. El reporte de integración queda en `reports/integration.json`, fuera de Git. La [matriz de retroalimentación](retroalimentacion.md) vincula estos resultados con las observaciones de la pauta.
+
+## Evidencia histórica del 2 de noviembre de 2026
+
 Fecha de ejecución: 2 de noviembre de 2026. Ejecución local en Windows con Node.js 24.19.0, MySQL/MariaDB de XAMPP y una base de pruebas `tiendatest_*`; no se usó la base existente `backendTienda`.
 
 ## Resultados

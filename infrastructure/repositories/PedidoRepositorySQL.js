@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const db = require('../models');
 const Pedido = require('../../domain/entities/Pedido');
 const DetallePedido = require('../../domain/entities/DetallePedido');
+const Producto = require('../../domain/entities/Producto');
 const RecursoNoEncontrado = require('../../domain/exceptions/RecursoNoEncontrado');
 const ConflictoDeEstado = require('../../domain/exceptions/ConflictoDeEstado');
 const ReglaDeNegocioViolada = require('../../domain/exceptions/ReglaDeNegocioViolada');
@@ -92,8 +93,11 @@ class PedidoRepositorySQL {
           if (used.has(variant.id))
             throw new ReglaDeNegocioViolada('No se puede repetir una variante');
           used.add(variant.id);
-          if (!product.isActive || variant.stock < detail.cantidad)
-            throw new ReglaDeNegocioViolada('No hay stock suficiente');
+          Producto.validarDisponibilidadDeVariante({
+            activo: product.isActive,
+            stockVariante: variant.stock,
+            cantidad: detail.cantidad,
+          });
           lines.push({
             productoId: product.id,
             varianteId: variant.id,

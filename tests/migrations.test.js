@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+﻿const assert = require('node:assert/strict');
 const test = require('node:test');
 const Sequelize = require('sequelize');
 const db = require('../infrastructure/models');
@@ -11,6 +11,8 @@ const migrationPaths = [
   '../database/migrations/20261102000100-add-orders-and-order-fields',
   '../database/migrations/20261103000100-reconcile-data-and-inventory',
   '../database/migrations/20261103000200-register-custom-tables',
+  '../database/migrations/20262038000100-create-refresh-tokens',
+  '../database/migrations/20262038000200-add-token-version-and-password-reset-tokens',
 ];
 
 test('all migrations create every column required by the runtime models', async () => {
