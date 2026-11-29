@@ -28,6 +28,32 @@ test('Swagger UI serves its local assets and loads this server specification', a
     const spec = await specResponse.json();
     assert.equal(spec.servers[0].url, '/');
     assert.ok(spec.paths['/auth/login']);
+    assert.ok(spec.paths['/api/auth/recuperar']);
+    assert.ok(spec.paths['/api/auth/restablecer']);
+  } finally {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+});
+
+test('recovery API alias responds generically without querying a user for invalid email input', async () => {
+  const server = app.listen(0);
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const responses = await Promise.all(
+      ['/auth/recuperar', '/api/auth/recuperar'].map((path) =>
+        fetch(base + path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({}),
+        }),
+      ),
+    );
+    const bodies = await Promise.all(responses.map((response) => response.json()));
+    assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+    assert.deepEqual(bodies[0], bodies[1]);
+    assert.equal(bodies[0].resetToken, undefined);
   } finally {
     await new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());

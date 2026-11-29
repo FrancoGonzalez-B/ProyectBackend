@@ -39,10 +39,13 @@
     );
   }
 
-  async revokeAllForUser(userId, revokedAt = new Date()) {
+  async revokeAllForUser(userId, revokedAt = new Date(), transaction) {
     await this.model.update(
       { revokedAt },
-      { where: { userId, revokedAt: null } },
+      {
+        where: { userId, revokedAt: null },
+        ...(transaction ? { transaction } : {}),
+      },
     );
   }
 }

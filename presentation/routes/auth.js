@@ -1,8 +1,10 @@
 ﻿const express = require('express');
+const { Op } = require('sequelize');
 const {
   hashPassword,
   verifyPassword,
 } = require('../../infrastructure/security/credentials');
+const passwordResetMailer = require('../../infrastructure/email/passwordResetMailer');
 const {
   signToken,
   signRefreshToken,
@@ -19,6 +21,14 @@ const { validarClienteCrear } = require('../dtos/ClienteDTO');
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const MIN_PASSWORD_LENGTH = 12;
+
+const recoveryErrorCode = (error) =>
+  typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
+    ? error.code
+    : 'RESET_REQUEST_FAILED';
+
+const logRecoveryFailure = (message, error) =>
+  console.error(message, { code: recoveryErrorCode(error) });
 
 const normalizar = (data) => ({
   ...data,
@@ -57,6 +67,8 @@ function crearRouterAuth({
   secret,
   refreshSecret,
   resetSecret,
+  database,
+  resetMailer = passwordResetMailer,
 } = {}) {
   const router = express.Router();
   const attempts = new Map();
@@ -73,6 +85,14 @@ function crearRouterAuth({
     if (usuarios) return null;
     return require('../../infrastructure/models').PasswordResetToken;
   };
+  const getDatabase = (resetModel) =>
+    database ||
+    resetModel?.sequelize ||
+    model().sequelize ||
+    require('../../infrastructure/database');
+  const shouldExposeResetToken = () =>
+    ['development', 'test'].includes(process.env.NODE_ENV) &&
+    process.env.EXPOSE_RESET_TOKEN === 'true';
   const accessSecret = () =>
     secret === undefined ? process.env.AUTH_SECRET : secret;
   const currentRefreshSecret = () =>
@@ -371,36 +391,65 @@ function crearRouterAuth({
         return res.json(genericResponse);
       }
 
-      const usuario = await model().findOne({ where: { email } });
+      let usuario;
+      try {
+        usuario = await model().findOne({ where: { email } });
+      } catch (error) {
+        logRecoveryFailure('Password reset request failed', error);
+        return res.json(genericResponse);
+      }
       if (!usuario) {
         return res.json(genericResponse);
       }
 
-      const resetModel = getResetModel();
-      const resetPayload = signPasswordResetToken(usuario.id, {
-        secret: currentResetSecret(),
-      });
-
-      if (resetModel) {
-        if (typeof resetModel.update === 'function') {
-          await resetModel.update(
-            { usedAt: new Date() },
-            { where: { userId: usuario.id, usedAt: null } },
-          );
-        }
-        await resetModel.create({
-          userId: usuario.id,
-          tokenHash: resetPayload.tokenHash,
-          jti: resetPayload.jti,
-          expiresAt: resetPayload.expiresAt,
-          usedAt: null,
+      let resetPayload;
+      try {
+        const resetModel = getResetModel();
+        resetPayload = signPasswordResetToken(usuario.id, {
+          secret: currentResetSecret(),
         });
+        if (resetModel) {
+          const transactionManager = getDatabase(resetModel);
+          await transactionManager.transaction(async (transaction) => {
+            if (typeof resetModel.update === 'function') {
+              await resetModel.update(
+                { usedAt: new Date() },
+                {
+                  where: { userId: usuario.id, usedAt: null },
+                  transaction,
+                },
+              );
+            }
+            await resetModel.create(
+              {
+                userId: usuario.id,
+                tokenHash: resetPayload.tokenHash,
+                jti: resetPayload.jti,
+                expiresAt: resetPayload.expiresAt,
+                usedAt: null,
+              },
+              { transaction },
+            );
+          });
+        }
+      } catch (error) {
+        logRecoveryFailure('Password reset request failed', error);
+        return res.json(genericResponse);
       }
 
       const responseBody = { ...genericResponse };
-      if (process.env.EXPOSE_RESET_TOKEN !== 'false') {
+      if (shouldExposeResetToken()) {
         responseBody.resetToken = resetPayload.token;
         responseBody.expiraEn = resetPayload.expiraEn;
+      } else {
+        try {
+          await resetMailer.sendPasswordResetEmail({
+            to: usuario.email,
+            token: resetPayload.token,
+          });
+        } catch (error) {
+          logRecoveryFailure('Password reset email delivery failed', error);
+        }
       }
       return res.json(responseBody);
     } catch (error) {
@@ -456,21 +505,102 @@ function crearRouterAuth({
       }
 
       const resetModel = getResetModel();
-      const tokenHash = hashToken(rawToken);
-      let storedReset = null;
+      if (!resetModel || typeof resetModel.update !== 'function') {
+        return res.status(400).json({
+          error: {
+            code: 'INVALID_RESET_TOKEN',
+            message: 'Token de recuperación no reconocido',
+            details: [],
+          },
+        });
+      }
 
-      if (resetModel) {
-        storedReset = await resetModel.findOne({ where: { tokenHash } });
-        if (!storedReset) {
-          return res.status(400).json({
-            error: {
-              code: 'INVALID_RESET_TOKEN',
-              message: 'Token de recuperación no reconocido',
-              details: [],
-            },
+      const tokenHash = hashToken(rawToken);
+      const transactionManager = getDatabase(resetModel);
+      const result = await transactionManager.transaction(
+        async (transaction) => {
+          const storedReset = await resetModel.findOne({
+            where: { tokenHash },
+            transaction,
+            lock: transaction.LOCK.UPDATE,
           });
-        }
-        if (storedReset.usedAt) {
+          if (
+            !storedReset ||
+            storedReset.jti !== claims.jti ||
+            Number(storedReset.userId) !== claims.sub
+          ) {
+            return { statusCode: 400, code: 'INVALID_RESET_TOKEN' };
+          }
+          if (storedReset.usedAt) {
+            return { statusCode: 409, code: 'TOKEN_ALREADY_USED' };
+          }
+          const now = new Date();
+          const storedExpiry = new Date(storedReset.expiresAt).getTime();
+          if (!Number.isFinite(storedExpiry) || storedExpiry <= now.getTime()) {
+            return { statusCode: 400, code: 'INVALID_RESET_TOKEN' };
+          }
+
+          const usuario = await model().findByPk(claims.sub, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+          });
+          if (!usuario) {
+            return { statusCode: 400, code: 'INVALID_RESET_TOKEN' };
+          }
+
+          const samePassword = await verifyPassword(
+            nuevaPassword,
+            usuario.passwordHash,
+          );
+          if (samePassword) {
+            return { statusCode: 422, code: 'PASSWORD_REUSE' };
+          }
+
+          const updateResult = await resetModel.update(
+            { usedAt: now },
+            {
+              where: {
+                tokenHash,
+                jti: claims.jti,
+                userId: claims.sub,
+                usedAt: null,
+                expiresAt: { [Op.gt]: now },
+              },
+              transaction,
+            },
+          );
+          const affected = Array.isArray(updateResult)
+            ? updateResult[0]
+            : updateResult;
+          if (!Number.isInteger(affected)) {
+            throw new Error('No se pudo confirmar el consumo del token');
+          }
+          if (affected !== 1) {
+            return { statusCode: 409, code: 'TOKEN_ALREADY_USED' };
+          }
+
+          const nextVersion = (usuario.tokenVersion ?? 0) + 1;
+          await usuario.update(
+            {
+              passwordHash: await hashPassword(nuevaPassword),
+              tokenVersion: nextVersion,
+            },
+            { transaction },
+          );
+
+          const refreshRepo = getRefreshRepo();
+          if (
+            refreshRepo &&
+            typeof refreshRepo.revokeAllForUser === 'function'
+          ) {
+            await refreshRepo.revokeAllForUser(usuario.id, now, transaction);
+          }
+          return { statusCode: 200 };
+        },
+      );
+
+      if (result.statusCode !== 200) {
+        if (result.code === 'TOKEN_ALREADY_USED') {
           return res.status(409).json({
             error: {
               code: 'TOKEN_ALREADY_USED',
@@ -479,67 +609,27 @@ function crearRouterAuth({
             },
           });
         }
-        if (new Date(storedReset.expiresAt).getTime() <= Date.now()) {
-          return res.status(400).json({
+        if (result.code === 'PASSWORD_REUSE') {
+          return res.status(422).json({
             error: {
-              code: 'INVALID_RESET_TOKEN',
-              message: 'Token de recuperación expirado',
-              details: [],
+              code: 'VALIDATION_ERROR',
+              message: 'La nueva contraseña no puede ser igual a la anterior',
+              details: [
+                {
+                  campo: 'password',
+                  mensaje: 'Debe elegir una contraseña distinta a la actual',
+                },
+              ],
             },
           });
         }
-      }
-
-      const usuario = await model().findByPk(claims.sub);
-      if (!usuario) {
         return res.status(400).json({
           error: {
             code: 'INVALID_RESET_TOKEN',
-            message: 'Usuario asociado al token no encontrado',
+            message: 'Token de recuperación inválido, expirado o no reconocido',
             details: [],
           },
         });
-      }
-
-      const samePassword = await verifyPassword(
-        nuevaPassword,
-        usuario.passwordHash,
-      );
-      if (samePassword) {
-        return res.status(422).json({
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'La nueva contraseña no puede ser igual a la anterior',
-            details: [
-              {
-                campo: 'password',
-                mensaje: 'Debe elegir una contraseña distinta a la actual',
-              },
-            ],
-          },
-        });
-      }
-
-      const now = new Date();
-      if (storedReset && typeof storedReset.update === 'function') {
-        await storedReset.update({ usedAt: now });
-      }
-      if (resetModel && typeof resetModel.update === 'function') {
-        await resetModel.update(
-          { usedAt: now },
-          { where: { userId: usuario.id, usedAt: null } },
-        );
-      }
-
-      const nextVersion = (usuario.tokenVersion ?? 0) + 1;
-      await usuario.update({
-        passwordHash: await hashPassword(nuevaPassword),
-        tokenVersion: nextVersion,
-      });
-
-      const refreshRepo = getRefreshRepo();
-      if (refreshRepo && typeof refreshRepo.revokeAllForUser === 'function') {
-        await refreshRepo.revokeAllForUser(usuario.id);
       }
       res.clearCookie(REFRESH_COOKIE_NAME, { path: '/api/auth' });
 

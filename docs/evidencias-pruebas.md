@@ -1,5 +1,60 @@
 # Evidencia de ejecución
 
+## Validación de los cambios actuales
+
+- `npm test`: 45 pruebas aprobadas, 0 fallidas.
+- Las comprobaciones de sintaxis de Node.js, el parseo de OpenAPI y `git diff --check` pasaron.
+- `npm run test:integration`: no pudo iniciar porque no hay MySQL/MariaDB escuchando en `127.0.0.1:3306` (`ECONNREFUSED`). El runner falla antes de crear cualquier base `tiendatest_*`.
+- `npm start`: tampoco pudo completar el arranque por la misma falta de base local. No quedó ningún proceso activo.
+- Las migraciones de recuperación se comprobaron con pruebas unitarias simuladas de `up`/`down`; la ejecución real contra MySQL queda pendiente.
+- Se conservaron los nombres de las migraciones de recuperación porque no se pudo confirmar su estado en `SequelizeMeta` de entornos compartidos.
+
+## Recuperación de contraseña en Entrega III
+
+La rama `mejoras-seguridad` incorpora pruebas unitarias y de integración para recuperación.
+
+### Resultado de la revisión anterior (histórico)
+
+Ejecución realizada el 29 de noviembre de 2026 sobre MariaDB 11.4. Estos resultados son anteriores a los cambios actuales y no los validan:
+
+- `npm test`: 37 pruebas aprobadas y 0 fallidas.
+- `npm run test:integration`: 27 comprobaciones aprobadas y 0 fallidas.
+- Se creó una base temporal `tiendatest_*` y se aplicaron todas las migraciones, incluidos el consumo seguro y la clave foránea.
+- Las asociaciones `Producto`/`Variante` permitieron ejecutar los casos de catálogo, stock y pedidos.
+
+### Preparación reproducible
+
+Inicia MySQL/MariaDB localmente y configura en `.env` una cuenta de pruebas con permisos para crear bases temporales:
+
+```bash
+cp .env.example .env
+npm ci
+npm test
+npm run test:integration
+```
+
+No deben compartirse `.env`, tokens reales, contraseñas ni resultados que contengan secretos. Las pruebas crean una base temporal con prefijo `tiendatest_`.
+
+### Comprobaciones unitarias
+
+- Respuesta genérica ante correos inexistentes.
+- Rechazo de contraseñas menores de 12 caracteres.
+- Rechazo de tokens alterados.
+- Rechazo de tokens reutilizados.
+- Cambio de hash y revocación de refresh tokens.
+- Incremento de `tokenVersion` e invalidez del access token anterior.
+
+### Comprobaciones de integración con MariaDB
+
+| Comprobación | Validación |
+| --- | --- |
+| Respuesta genérica | El usuario inexistente recibe el mismo mensaje que el usuario existente. |
+| Persistencia del token | Se crea una fila real con hash SHA-256 y fecha de expiración. |
+| Contraseña corta | La API rechaza menos de 12 caracteres con HTTP 422. |
+| Restablecimiento real | Cambia el hash, consume el registro y incrementa `tokenVersion`. |
+| Reutilización | El mismo reset token devuelve HTTP 409 después de consumirse. |
+| Invalidación | El access antiguo devuelve 401, la contraseña antigua pierde el login y la nueva obtiene una sesión válida. |
+
 ## Recuperación de las Entregas I y II
 
 El 28 de noviembre de 2026 se comprobó el commit `a1e9756` en la rama `fgonzalez-basededatos`. Entorno: Windows, Node.js 24.22.3, npm 10.9.4 y MariaDB 11.4.10. Se usó una instancia local aislada y bases nuevas con prefijo `tiendatest_`.

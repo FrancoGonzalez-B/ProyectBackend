@@ -17,10 +17,14 @@ function validarSecreto(secret, nombre = 'AUTH_SECRET') {
 function validarConfiguracionAuth(
   secret = process.env.AUTH_SECRET,
   refreshSecret = process.env.JWT_REFRESH_SECRET,
+  resetSecret = process.env.JWT_RESET_SECRET,
 ) {
   validarSecreto(secret, 'AUTH_SECRET');
   if (refreshSecret !== undefined) {
     validarSecreto(refreshSecret, 'JWT_REFRESH_SECRET');
+  }
+  if (resetSecret !== undefined) {
+    validarSecreto(resetSecret, 'JWT_RESET_SECRET');
   }
   return secret;
 }
@@ -257,12 +261,15 @@ function verifyPasswordResetToken(
       !data ||
       data.typ !== 'password_reset' ||
       typeof data.jti !== 'string' ||
-      !data.jti ||
+      !/^[a-f0-9]{32}$/.test(data.jti) ||
       !Number.isSafeInteger(Number(data.sub)) ||
       Number(data.sub) <= 0 ||
       !Number.isSafeInteger(data.iat) ||
       !Number.isSafeInteger(data.exp) ||
-      data.exp <= seconds
+      data.iat > seconds + 30 ||
+      data.exp <= seconds ||
+      data.exp <= data.iat ||
+      data.exp - data.iat > DEFAULT_RESET_TTL
     ) {
       return null;
     }
