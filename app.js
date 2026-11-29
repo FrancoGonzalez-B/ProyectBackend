@@ -70,7 +70,9 @@ app.use(
 app.use(cookieParser());
 app.use(express.json());
 
-app.use('/auth', crearRouterAuth());
+const authRouter = crearRouterAuth();
+app.use('/auth', authRouter);
+app.use('/api/auth', authRouter);
 app.use(
   '/admin/tablas',
   tablasRoutes(new TablaService(new TablaRepositorySQL())),
@@ -124,6 +126,8 @@ app.use(errorHandler);
 
 async function start() {
   require('./infrastructure/security/tokens').validarConfiguracionAuth();
+  require('./infrastructure/email/passwordResetMailer')
+    .validatePasswordResetMailerConfig();
   await conectar();
   const port = Number(process.env.PORT || 3000);
   return app.listen(port, () => {

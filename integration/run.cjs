@@ -7,16 +7,26 @@ const vm = require('node:vm');
 require('dotenv').config({ quiet: true });
 const mysql = require('mysql2/promise');
 const { Sequelize } = require('sequelize');
+const { verifyPassword } = require('../infrastructure/security/credentials');
+const {
+  hashToken,
+  signPasswordResetToken,
+  signToken,
+} = require('../infrastructure/security/tokens');
 const root = path.resolve(__dirname, '..'),
   name = process.env.TEST_DB_NAME || 'tiendatest_' + Date.now();
 if (!/^tiendatest_[a-zA-Z0-9_]+$/.test(name))
   throw Error('TEST_DB_NAME debe comenzar por tiendatest_');
 Object.assign(process.env, {
   DB_NAME: name,
+  NODE_ENV: 'test',
   AUTH_SECRET: randomBytes(48).toString('hex'),
+  JWT_REFRESH_SECRET: randomBytes(48).toString('hex'),
+  JWT_RESET_SECRET: randomBytes(48).toString('hex'),
+  EXPOSE_RESET_TOKEN: 'true',
   PORT: '0',
 });
-let db, server, url, admin, user, other, uid, oid;
+let db, server, url, admin, user, other, uid, oid, userRefreshCookie;
 let customMigration;
 const report = { database: name, checks: [] },
   password = 'Prueba-segura-2026!';
@@ -51,10 +61,11 @@ function cli(command, database = name) {
     },
   );
 }
-async function http(method, route, body, token, expected) {
+async function http(method, route, body, token, expected, cookie) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
+  if (cookie) headers.Cookie = cookie.split(';', 1)[0];
   const response = await fetch(url + route, {
     method,
     headers,
@@ -78,7 +89,11 @@ async function http(method, route, body, token, expected) {
       expected,
       method + ' ' + route + ' ' + JSON.stringify(data),
     );
-  return { status: response.status, data };
+  return {
+    status: response.status,
+    data,
+    setCookie: response.headers.get('set-cookie'),
+  };
 }
 async function product(sku, stock = 10, precio = 1000) {
   return (
@@ -243,17 +258,18 @@ async function main() {
           200,
         )
       ).data.token;
-      const b = (
-        await http(
-          'POST',
-          '/auth/registro',
-          { ...person('uno'), role: 'admin' },
-          null,
-          201,
-        )
-      ).data;
+      const registeredUser = await http(
+        'POST',
+        '/auth/registro',
+        { ...person('uno'), role: 'admin' },
+        null,
+        201,
+      );
+      const b = registeredUser.data;
       uid = b.usuario.id;
       user = b.token;
+      userRefreshCookie = registeredUser.setCookie;
+      assert.match(userRefreshCookie, /^refreshToken=/);
       assert.equal(b.usuario.role, 'customer');
       const c = (await http('POST', '/auth/registro', person('dos'), null, 201))
         .data;
@@ -269,6 +285,160 @@ async function main() {
         null,
         401,
       );
+    });
+    await check('Recuperación mantiene respuesta genérica', async () => {
+      const missing = await http(
+        'POST',
+        '/auth/recuperar',
+        { email: 'inexistente@example.test' },
+        null,
+        200,
+      );
+      assert.equal(
+        missing.data.mensaje,
+        'Si el correo está registrado, se han enviado instrucciones para restablecer la contraseña',
+      );
+      assert.equal(missing.data.resetToken, undefined);
+    });
+    await check('Solicitud persiste token real y un único registro', async () => {
+      const before = await db.PasswordResetToken.count({ where: { userId: uid } });
+      const requested = await http(
+        'POST',
+        '/api/auth/recuperar',
+        { email: 'uno@example.test' },
+        null,
+        200,
+      );
+      assert.equal(
+        requested.data.mensaje,
+        'Si el correo está registrado, se han enviado instrucciones para restablecer la contraseña',
+      );
+      assert.equal(typeof requested.data.resetToken, 'string');
+      assert.ok(requested.data.resetToken.length > 20);
+      const after = await db.PasswordResetToken.count({ where: { userId: uid } });
+      assert.equal(after, before + 1);
+      const records = await db.PasswordResetToken.findAll({
+        where: { userId: uid },
+        order: [['id', 'ASC']],
+      });
+      const hashes = records.map((record) => record.tokenHash);
+      assert.equal(new Set(hashes).size, hashes.length);
+      assert.equal(hashes.includes(requested.data.resetToken), false);
+      assert.ok(hashes.includes(hashToken(requested.data.resetToken)));
+      const invalidTokens = [
+        requested.data.resetToken + 'x',
+        signToken(uid, { secret: process.env.JWT_RESET_SECRET }),
+        signPasswordResetToken(uid, {
+          secret: process.env.JWT_RESET_SECRET,
+          now: Date.now() - 120000,
+          ttl: 30,
+        }).token,
+      ];
+      for (const token of invalidTokens) {
+        await http(
+          'POST',
+          '/api/auth/restablecer',
+          { token, password: 'Clave-Invalida-2026!' },
+          null,
+          400,
+        );
+      }
+    });
+    await check('Restablecimiento rechaza contraseña de menos de 12 caracteres', async () => {
+      const requested = await http(
+        'POST',
+        '/api/auth/recuperar',
+        { email: 'uno@example.test' },
+        null,
+        200,
+      );
+      await http(
+        'POST',
+        '/api/auth/restablecer',
+        { token: requested.data.resetToken, password: 'Corta123!' },
+        null,
+        422,
+      );
+    });
+    let resetToken;
+    await check('Restablecimiento cambia contraseña y consume el token', async () => {
+      const requested = await http(
+        'POST',
+        '/api/auth/recuperar',
+        { email: 'uno@example.test' },
+        null,
+        200,
+      );
+      resetToken = requested.data.resetToken;
+      const before = await db.Usuario.findByPk(uid);
+      const activeRefreshBefore = await db.RefreshToken.count({
+        where: { userId: uid, revokedAt: null },
+      });
+      assert.ok(activeRefreshBefore >= 1);
+
+      await http(
+        'POST',
+        '/api/auth/restablecer',
+        { token: resetToken, password: 'Clave-Nueva-2026!' },
+        null,
+        200,
+      );
+
+      const after = await db.Usuario.findByPk(uid);
+      assert.equal(after.tokenVersion, before.tokenVersion + 1);
+      assert.equal(
+        await verifyPassword('Clave-Nueva-2026!', after.passwordHash),
+        true,
+      );
+      assert.equal(await verifyPassword(password, after.passwordHash), false);
+
+      const consumed = await db.PasswordResetToken.findOne({
+        where: { tokenHash: hashToken(resetToken) },
+      });
+      assert.ok(consumed);
+      assert.ok(consumed.usedAt);
+
+      const activeRefreshAfter = await db.RefreshToken.count({
+        where: { userId: uid, revokedAt: null },
+      });
+      assert.equal(activeRefreshAfter, 0);
+      await http(
+        'POST',
+        '/api/auth/refresh',
+        {},
+        null,
+        401,
+        userRefreshCookie,
+      );
+    });
+    await check('Token de recuperación reutilizado es rechazado', async () => {
+      await http(
+        'POST',
+        '/api/auth/restablecer',
+        { token: resetToken, password: 'Otra-Clave-2026!' },
+        null,
+        409,
+      );
+    });
+    await check('Sesiones anteriores terminan y nueva contraseña inicia sesión', async () => {
+      await http('GET', '/auth/perfil', undefined, user, 401);
+      await http(
+        'POST',
+        '/auth/login',
+        { email: 'uno@example.test', password },
+        null,
+        401,
+      );
+      const login = await http(
+        'POST',
+        '/auth/login',
+        { email: 'uno@example.test', password: 'Clave-Nueva-2026!' },
+        null,
+        200,
+      );
+      assert.equal(typeof login.data.token, 'string');
+      user = login.data.token;
+      await http('GET', '/auth/perfil', undefined, login.data.token, 200);
     });
     await check('Protección401/403', async () => {
       await http('GET', '/clientes', undefined, null, 401);
@@ -405,6 +575,132 @@ async function main() {
       ]);
       assert.deepEqual(r.map((x) => x.status).sort(), [201, 400]);
       assert.equal((await db.Producto.findByPk(last.id)).stock, 0);
+    });
+    await check('Un solo restablecimiento concurrente y revocación coordinada', async () => {
+      const registered = await http(
+        'POST',
+        '/auth/registro',
+        person('race'),
+        null,
+        201,
+      );
+      assert.match(registered.setCookie, /^refreshToken=/);
+      const raceId = registered.data.usuario.id;
+      const resetRequest = await http(
+        'POST',
+        '/api/auth/recuperar',
+        { email: 'race@example.test' },
+        null,
+        200,
+      );
+      const candidates = ['Clave-Race-Uno-2026!', 'Clave-Race-Dos-2026!'];
+      const results = await Promise.all(
+        candidates.map((candidate) =>
+          http(
+            'POST',
+            '/api/auth/restablecer',
+            { token: resetRequest.data.resetToken, password: candidate },
+          ),
+        ),
+      );
+      assert.deepEqual(
+        results.map((result) => result.status).sort(),
+        [200, 409],
+      );
+      const updated = await db.Usuario.findByPk(raceId);
+      assert.equal(updated.tokenVersion, 1);
+      const accepted = [];
+      for (const candidate of candidates) {
+        if (await verifyPassword(candidate, updated.passwordHash)) {
+          accepted.push(candidate);
+        }
+      }
+      assert.equal(accepted.length, 1);
+      assert.equal(
+        await db.RefreshToken.count({
+          where: { userId: raceId, revokedAt: null },
+        }),
+        0,
+      );
+      await http('GET', '/auth/perfil', undefined, registered.data.token, 401);
+      await http(
+        'POST',
+        '/api/auth/refresh',
+        {},
+        null,
+        401,
+        registered.setCookie,
+      );
+    });
+    await check('Error al revocar refresh revierte todo el restablecimiento', async () => {
+      const registered = await http(
+        'POST',
+        '/auth/registro',
+        person('rollback'),
+        null,
+        201,
+      );
+      const rollbackId = registered.data.usuario.id;
+      const resetRequest = await http(
+        'POST',
+        '/api/auth/recuperar',
+        { email: 'rollback@example.test' },
+        null,
+        200,
+      );
+      const before = await db.Usuario.findByPk(rollbackId);
+      const resetRecord = await db.PasswordResetToken.findOne({
+        where: { userId: rollbackId },
+        order: [['id', 'DESC']],
+      });
+      const activeRefreshBefore = await db.RefreshToken.count({
+        where: { userId: rollbackId, revokedAt: null },
+      });
+      const originalUpdate = db.RefreshToken.update;
+      db.RefreshToken.update = async function (values, options) {
+        const result = await originalUpdate.call(this, values, options);
+        if (options?.where?.userId === rollbackId && values.revokedAt) {
+          throw new Error('forced rollback validation failure');
+        }
+        return result;
+      };
+      try {
+        await http(
+          'POST',
+          '/api/auth/restablecer',
+          {
+            token: resetRequest.data.resetToken,
+            password: 'Clave-Rollback-2026!',
+          },
+          null,
+          500,
+        );
+      } finally {
+        db.RefreshToken.update = originalUpdate;
+      }
+
+      const afterFailure = await db.Usuario.findByPk(rollbackId);
+      await resetRecord.reload();
+      assert.equal(afterFailure.tokenVersion, before.tokenVersion);
+      assert.equal(afterFailure.passwordHash, before.passwordHash);
+      assert.equal(resetRecord.usedAt, null);
+      assert.equal(
+        await db.RefreshToken.count({
+          where: { userId: rollbackId, revokedAt: null },
+        }),
+        activeRefreshBefore,
+      );
+
+      await http(
+        'POST',
+        '/api/auth/restablecer',
+        {
+          token: resetRequest.data.resetToken,
+          password: 'Clave-Rollback-2026!',
+        },
+        null,
+        200,
+      );
     });
     await check('Rollback y dirección inválida', async () => {
       const before = await db.Pedido.count();

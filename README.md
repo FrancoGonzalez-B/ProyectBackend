@@ -33,6 +33,10 @@ Copia el secreto generado en `AUTH_SECRET` y completa las variables según tu in
 | `DB_NAME` | Nombre de la base principal. Para una demostración local puedes usar `backendtienda_demo`. |
 | `DB_USER`, `DB_PASSWORD` | Credenciales locales de MySQL/MariaDB. Usa una cuenta con los permisos necesarios sobre la base elegida. |
 | `AUTH_SECRET` | Secreto de firma de al menos 32 bytes. Usa un valor aleatorio propio del entorno. |
+| `JWT_REFRESH_SECRET`, `JWT_RESET_SECRET` | Secretos independientes de al menos 32 bytes para refresh y recuperación. Si se omiten, se usa `AUTH_SECRET`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Configuración opcional del proveedor SMTP. En producción se requieren host, puerto, emisor y URL de recuperación; usuario y contraseña SMTP deben configurarse juntos. |
+| `PASSWORD_RESET_URL` | URL HTTPS de la pantalla cliente que recibe el parámetro `token`. Es obligatoria en producción. |
+| `EXPOSE_RESET_TOKEN` | Por defecto `false`. Solo puede ser `true` con `NODE_ENV=development` o `test`; el servidor rechaza esa configuración en producción. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo se usan al crear una cuenta administradora. Se pueden entregar al comando como variables temporales. |
 | `ADMIN_NAME`, `ADMIN_PHONE`, `ADMIN_ADDRESS` | Datos opcionales de la cuenta que crea el script. |
 | `TEST_DB_NAME` | Nombre opcional para la suite de integración. Debe ser nuevo y empezar por `tiendatest_`. |
@@ -97,6 +101,7 @@ Para explicar `GET /productos`, sigue el router de productos y `ProductosControl
 | --- | --- |
 | `/salud`, `/openapi.json`, `/api-docs/` | Salud, contrato OpenAPI y Swagger UI. |
 | `POST /auth/registro`, `POST /auth/login` | Registro de cliente e inicio de sesión. El registro siempre asigna el rol `customer`. |
+| `POST /api/auth/recuperar`, `POST /api/auth/restablecer` | Solicitud genérica y restablecimiento de contraseña con JWT de un solo uso. Las rutas heredadas `/auth/recuperar` y `/auth/restablecer` siguen disponibles. |
 | `/categorias`, `/productos` | CRUD. Lecturas públicas y escrituras administrativas. |
 | `/productos/:id/variantes` | Listado público. Crear, actualizar y eliminar requieren un administrador. |
 | `/clientes` | CRUD administrativo. El alta de una cuenta con contraseña se realiza mediante el registro. |
@@ -104,6 +109,14 @@ Para explicar `GET /productos`, sigue el router de productos y `ProductosControl
 | `/admin/tablas` | Registra y crea tablas personalizadas. Permite listar definiciones y exportar su migración. Requiere administrador y permisos de creación de tablas en la base. |
 
 El [contrato OpenAPI](docs/openapi.json) define cuerpos, parámetros, permisos y respuestas. Con la API activa, abre `http://localhost:3000/api-docs/`. Para una operación protegida, inicia sesión con `POST /auth/login` y pega el valor de `token` en **Authorize**. Swagger añade el prefijo `Bearer`. En curl o en otro cliente, envía `Authorization: Bearer <token>`. La lógica de transporte y permisos se aplica en presentación y la firma y validación del token se implementan en `infrastructure/security/tokens.js`.
+
+### Recuperación y restablecimiento de contraseña
+
+`POST /api/auth/recuperar` acepta `{ "email": "persona@example.test" }` y devuelve el mismo mensaje tanto si la cuenta existe como si no. Para cuentas existentes envía un enlace mediante SMTP a `PASSWORD_RESET_URL`, agregando el JWT como parámetro `token`. Configura esa URL para que apunte a la pantalla de restablecimiento de tu cliente; este repositorio no incluye esa pantalla.
+
+El JWT usa el propósito `password_reset`, vence a los 15 minutos y solo se conserva en la base su hash SHA-256 junto con el identificador de usuario, `jti` y expiración. `POST /api/auth/restablecer` acepta `{ "token": "...", "password": "..." }`; la clave debe tener entre 12 y 256 caracteres y no puede repetir la actual. El consumo del token, el cambio de contraseña, el incremento de `tokenVersion` y la revocación de refresh tokens ocurren en una transacción. Después, las sesiones previas requieren autenticarse nuevamente.
+
+En producción, configura SMTP, una URL HTTPS y secretos de al menos 32 bytes para `AUTH_SECRET`, `JWT_REFRESH_SECRET` y `JWT_RESET_SECRET`. No se incluyen credenciales de proveedor. El servidor no devuelve ni registra el token en producción y se niega a iniciar si `EXPOSE_RESET_TOKEN=true`. Para una prueba local sin SMTP, activa el token de respuesta únicamente con `NODE_ENV=development` o `NODE_ENV=test` y `EXPOSE_RESET_TOKEN=true`; no habilites esa opción en un entorno compartido.
 
 Ejemplo de consulta pública en Linux:
 
@@ -163,6 +176,8 @@ npm run db:verify
 ```
 
 `npm test` ejecuta las pruebas de Node.js. La integración levanta la API, usa MySQL/MariaDB real y crea bases nuevas para los escenarios de prueba y migración. Usa credenciales de prueba con permiso para crearlas y para aplicar migraciones y triggers. Si omites `TEST_DB_NAME`, el script genera un nombre con prefijo `tiendatest_`. Las bases se conservan al finalizar y el reporte se escribe en `reports/integration.json`. `db:verify` consulta `DB_NAME` de tu entorno local.
+
+Las pruebas unitarias no requieren SMTP. La integración necesita un servidor MySQL/MariaDB local disponible y permisos para crear bases temporales; no usa la base principal configurada en `DB_NAME`.
 
 Para una comprobación manual, importa la [colección Postman](docs/pruebas.postman_collection.json) y configura `baseUrl`. Usa las credenciales de demostración únicamente en tu cliente local. La colección incluye casos de CRUD, validación, recursos inexistentes y consultas filtradas. Para demostrar persistencia, crea el dato de prueba, reinicia únicamente la API, vuelve a consultarlo y completa la limpieza del caso.
 
