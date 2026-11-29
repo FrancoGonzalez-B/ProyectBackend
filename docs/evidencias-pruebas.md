@@ -1,5 +1,20 @@
 # Evidencia de ejecución
 
+## Regresión del catálogo después de integrar JWT
+
+El 29 de noviembre de 2026 se verificó el código de `19e9b76` con Node.js 24.22.3 y MariaDB 11.4.10 en Windows, usando bases aisladas con prefijo `tiendatest_`.
+
+| Revisión | Comprobación | Resultado |
+| --- | --- | --- |
+| `1abd6ec` | `npm run test:integration` tras integrar seguridad | 9 de 21 casos. Crear o listar productos devolvía 500 porque Sequelize no tenía registrada la relación con variantes. Los casos que dependían de preparar un producto también fallaban. |
+| `19e9b76` | `npm test` | 33 de 33 pruebas. Se añadió una comprobación de los dos alias y de la clave `productId`. |
+| `19e9b76` | `npm run test:integration` | 21 de 21 comprobaciones. Volvieron a pasar el CRUD de productos, filtros, pedidos, stock, concurrencia y rollback. |
+| `19e9b76` | Base vacía, arranque y verificación de datos | Se aplicaron 9 migraciones y 2 seeders. `db:verify` salió sin inconsistencias. Salud, OpenAPI y Swagger respondieron 200. |
+| `19e9b76` | Login y perfil HTTP | `GET /auth/perfil` devolvió 200 con el JWT de la cuenta de prueba y 401 sin credencial. |
+| `19e9b76` | Reinicio de la API | Una categoría se creó con 201, se leyó con 200 desde otro proceso contra la misma base y se borró con 204. |
+
+La comprobación de perfil usa el JWT de acceso. Queda pendiente la prueba de extremo a extremo de renovación y salida desde el navegador, así como la recuperación por correo y su consumo bajo concurrencia. Los pasos de preparación están en el [README](../README.md).
+
 ## Recuperación de las Entregas I y II
 
 El 28 de noviembre de 2026 se comprobó el commit `a1e9756` en la rama `fgonzalez-basededatos`. Entorno: Windows, Node.js 24.22.3, npm 10.9.4 y MariaDB 11.4.10. Se usó una instancia local aislada y bases nuevas con prefijo `tiendatest_`.

@@ -25,3 +25,15 @@ Para marcar una fila como resuelta, registrar el commit o PR, el comando o solic
 
 - [Preparación en Linux](../README.md), commit `aa5a472`. Incluye una comprobación previa que detecta la ausencia de la capa HTTP sin instalar dependencias.
 - [Guion de defensa](presentacion-y-defensa.md), commit `e1f463a`. Relaciona los escenarios demostrables con sus resultados esperados y los archivos que los ponen a prueba.
+
+## Seguimiento después de integrar autenticación
+
+Estos hallazgos surgieron al verificar la Entrega III. Complementan la revisión docente de las Entregas I y II.
+
+| Hallazgo | Cambio y comprobación | Estado |
+| --- | --- | --- |
+| **S-01 · Catálogo después de la integración** | En `1abd6ec` faltaba la asociación Producto–Variante y la integración quedó en 9 de 21. Se recuperaron ambos alias en `8dc69a3` y se agregó una prueba en `tests/models.test.js`. Con `19e9b76` se verificaron 33 pruebas locales y 21 comprobaciones de integración. | Resuelto en la rama de trabajo. |
+| **S-02 · Contrato y guía de uso** | `19e9b76` documenta las siete rutas de autenticación y distingue el JWT Bearer de la cookie de renovación. Se actualizó la configuración de ejemplo y el README con los pasos de Linux. Swagger respondió 200 y el perfil devolvió 200 con credencial y 401 sin ella. | Documentación actualizada. La ejecución se probó en Windows con MariaDB aislada. |
+| **S-03 · Sesión y recuperación** | La ruta de la cookie difiere del montaje de Express. Falta entregar la recuperación por correo y comprobar la rotación y el uso único ante solicitudes simultáneas. El flujo completo requiere una prueba de extremo a extremo. | Pendiente de integración y verificación por el equipo. |
+
+Consulta [los resultados de esta revisión](evidencias-pruebas.md#regresión-del-catálogo-después-de-integrar-jwt).
