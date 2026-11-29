@@ -155,3 +155,11 @@ flowchart LR
 3. `presentation/controllers/PedidosController.js` verifica que la identidad coincida con el cliente del pedido o tenga rol de administrador. Delega la creación y devuelve `201` con el pedido si se guarda.
 4. `application/services/PedidoService.js` delega al repositorio que recibió en el constructor. `domain/repositories/PedidoRepository.js` documenta operaciones como crear, listar y obtener. En ejecución, el servicio llama directamente a la implementación inyectada.
 5. `infrastructure/repositories/PedidoRepositorySQL.js` abre una transacción, bloquea las filas que necesita para leer el inventario y llama a `Producto.validarDisponibilidadDeVariante` con el estado del producto, el stock de la variante y la cantidad solicitada. El repositorio calcula el total, guarda el pedido y sus detalles y descuenta el inventario. Si se produce una excepción, la transacción se revierte.
+
+## Qué ocurre al iniciar sesión
+
+1. [El router de autenticación](../presentation/routes/auth.js) valida el inicio de sesión y consulta al usuario. [El código de credenciales](../infrastructure/security/credentials.js) comprueba la contraseña con el hash guardado.
+2. [El módulo de tokens](../infrastructure/security/tokens.js) firma el JWT de acceso y el de renovación. [El repositorio de renovación](../infrastructure/repositories/RefreshTokenRepositorySQL.js) guarda el hash del token de renovación y sus datos de sesión. El router prepara la respuesta HTTP y la cookie.
+3. En una solicitud protegida, [el middleware de autenticación](../presentation/middlewares/auth.js) valida el JWT Bearer y compara su versión con la de la cuenta en la base. El rol y, donde corresponde, la propiedad del recurso determinan si la operación queda permitida.
+
+La versión actual guarda las sesiones de renovación en `refresh_tokens` y registra los tokens de restablecimiento en `password_reset_tokens`. Consulta el [guion de defensa](presentacion-y-defensa.md#autenticación-y-recuperación) para ver qué partes del flujo están listas para demostrar y qué falta por verificar antes de publicar.

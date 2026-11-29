@@ -1,45 +1,38 @@
 # Backend de tienda de ropa
 
-API REST en Node.js y Express 5, con Sequelize 6 y MySQL/MariaDB. El proyecto gestiona catálogo, variantes por talla y color, clientes y pedidos con inventario transaccional.
+La API lleva el catálogo, el stock por talla y color y los pedidos de la tienda. Está hecha con Node.js, Express, Sequelize y MySQL/MariaDB.
 
-## Instalación local en Linux
+## Levantar el proyecto en Linux
 
-Necesitas Git, Node.js 22.12 o posterior, npm, Bash y un servidor MySQL o MariaDB activo. Los ejemplos HTTP usan curl. Usa una base local de desarrollo o demostración. Si vas a crearla con `db:create`, la cuenta configurada debe tener permiso para crearla. Para aplicar las migraciones necesita permisos de DDL, incluidos los de triggers, además de acceso de lectura y escritura a esa base.
+Necesitas Git, Node.js 22.12 o posterior, npm y un servidor MySQL o MariaDB activo. Los comandos usan Bash. Para las consultas de ejemplo, instala también curl.
 
 ```bash
 git clone https://github.com/FrancoGonzalez-B/ProyectBackend.git
 cd ProyectBackend
 git rev-parse --short HEAD
-node --version
-npm --version
-node -e 'console.log(require.resolve("./presentation/errorHandlers"))'
-```
-
-Usa la revisión acordada por el equipo. La capa HTTP se recuperó en `50eb987`. Si la comprobación devuelve `MODULE_NOT_FOUND`, revisa el hash de tu copia antes de preparar la base. El commit `57c59b7` eliminaba módulos que `app.js` necesita para arrancar.
-
-```bash
 npm ci
-test -e .env || cp .env.example .env
-node -e 'console.log(require("node:crypto").randomBytes(48).toString("hex"))'
+
+if [ ! -f .env ]; then
+  cp .env.example .env
+  node -e 'const { randomBytes } = require("node:crypto"); for (const key of ["AUTH_SECRET", "JWT_REFRESH_SECRET", "JWT_RESET_SECRET"]) console.log(key + "=" + randomBytes(48).toString("hex"))' >> .env
+fi
+
 ${EDITOR:-vi} .env
 ```
 
-Copia el secreto generado en `AUTH_SECRET` y completa las variables según tu instalación. Guarda `.env` localmente.
+En `.env`, cambia `DB_USER` y `DB_PASSWORD` por los datos de tu servidor. Si ya tienes una base con datos, elige otra para la demostración, por ejemplo `backendtienda_demo`. Guarda los secretos generados en ese archivo local.
 
-| Variable | Uso |
+| Variable | Para qué sirve |
 | --- | --- |
-| `PORT` | Puerto HTTP. El valor predeterminado es `3000`. |
-| `DB_HOST`, `DB_PORT` | Dirección y puerto de la base. El ejemplo usa `127.0.0.1:3306`. |
-| `DB_NAME` | Nombre de la base principal. Para una demostración local puedes usar `backendtienda_demo`. |
-| `DB_USER`, `DB_PASSWORD` | Credenciales locales de MySQL/MariaDB. Usa una cuenta con los permisos necesarios sobre la base elegida. |
-| `AUTH_SECRET` | Secreto de firma de al menos 32 bytes. Usa un valor aleatorio propio del entorno. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo se usan al crear una cuenta administradora. Se pueden entregar al comando como variables temporales. |
-| `ADMIN_NAME`, `ADMIN_PHONE`, `ADMIN_ADDRESS` | Datos opcionales de la cuenta que crea el script. |
-| `TEST_DB_NAME` | Nombre opcional para la suite de integración. Debe ser nuevo y empezar por `tiendatest_`. |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Base y cuenta de la aplicación. La cuenta necesita permiso de creación si usas `db:create` y permisos para tablas y triggers al migrar. |
+| `DB_HOST`, `DB_PORT`, `PORT` | Dirección y puerto de MySQL/MariaDB y puerto HTTP de la API. Los valores locales son `127.0.0.1`, `3306` y `3000`. |
+| `AUTH_SECRET`, `JWT_REFRESH_SECRET`, `JWT_RESET_SECRET` | Secretos de firma de acceso, renovación y recuperación. Genera un valor distinto de al menos 32 bytes para cada uno. |
+| `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | Vida útil en segundos. Por defecto, 15 minutos para acceso y 7 días para renovación. |
+| `CORS_ORIGINS` | Orígenes del frontend permitidos, separados por comas. |
+| `COOKIE_SECURE`, `COOKIE_SAMESITE` | Ajustes de la cookie. La plantilla usa HTTP local con `false` y `lax`. Para HTTPS se requiere `COOKIE_SECURE=true`. |
+| `EXPOSE_RESET_TOKEN` | Mantén el valor `false` para impedir que el token de recuperación aparezca en la respuesta HTTP. |
 
-### Base y datos iniciales
-
-Ejecuta los comandos en este orden. Si el equipo ya creó la base y te dio acceso, empieza con `npm run db:migrate`.
+### Preparar la base y arrancar
 
 ```bash
 npm run db:create
@@ -48,112 +41,56 @@ npm run db:seed
 npm run db:verify
 ```
 
-`db:create` crea la base configurada en `DB_NAME` si todavía no existe. Las migraciones crean o actualizan el esquema y conservan su historial. Los seeders agregan categorías, productos, variantes, dos clientes de muestra y dos pedidos con detalles. Esos clientes tienen la contraseña nula. `db:verify` revisa integridad de inventario y pedidos en la base configurada.
-
-Trabaja sobre una base local de demostración para ensayar migraciones. Si necesitas actualizar una base con datos propios, respáldala antes. Crea una migración nueva para los cambios de esquema. El comando `db:migrate:undo` intenta revertir la última migración y la reconciliación histórica exige una migración de transición. `db:seed:undo` intenta revertir los datos de los seeders.
-
-### Cuenta administradora y arranque
-
-En Bash, define una clave de prueba única. La lectura silenciosa evita escribirla en el historial del shell.
+Las migraciones preparan las tablas y los seeders cargan un catálogo pequeño con clientes y pedidos de muestra. Esos clientes sirven para consultar datos. Para iniciar sesión como administrador, crea una cuenta local con este comando y elige una contraseña de al menos 12 caracteres.
 
 ```bash
-read -r -s -p 'Contraseña del administrador de demostración: ' admin_password
+read -r -s -p 'Contraseña del administrador local: ' admin_password
 printf '\n'
 ADMIN_EMAIL=admin@example.test ADMIN_PASSWORD="$admin_password" npm run auth:create-admin
 unset admin_password
-```
-
-El script exige una contraseña de 10 a 256 caracteres, la almacena como hash scrypt y rechaza crear una cuenta con un correo ya registrado. Una vez preparada la cuenta, inicia la API.
-
-```bash
 npm start
 ```
 
-Abre otra terminal para comprobar la respuesta. Ajusta el puerto si cambiaste `PORT`.
+En otra terminal, comprueba que el servidor conteste.
 
 ```bash
 curl -fsS http://localhost:3000/salud
-curl -fsS -o /dev/null http://localhost:3000/openapi.json
 ```
 
-Se espera `{"estado":"ok"}` en salud. En desarrollo puedes usar `npm run dev`, que reinicia el proceso cuando cambias código.
+Deberías recibir `{"estado":"ok"}`. Usa `npm run dev` si quieres que Express se reinicie cada vez que guardes cambios. Para cambiar el esquema, agrega una migración nueva. Haz un respaldo antes de actualizar una base que ya tenga datos.
 
-## Arquitectura y recorrido
+## Probar la API
 
-| Lugar | Responsabilidad |
-| --- | --- |
-| `app.js` | Ensambla Express, conecta servicios y repositorios, monta rutas y arranca el servidor después de autenticar la conexión a MySQL. |
-| `presentation/` | Traduce HTTP a llamadas de aplicación. Contiene routers, DTO, controladores y manejo de errores. |
-| `application/services/` | Coordina casos de uso y valida los criterios de negocio que corresponden a cada servicio. |
-| `domain/` | Define las entidades, estados, errores y contratos de repositorio. |
-| `infrastructure/` | Implementa los repositorios y modelos Sequelize, las transacciones, el hash de contraseñas y la firma de tokens. |
-| `database/` | Contiene la configuración de Sequelize CLI, las migraciones y los seeders. |
-
-Para explicar `GET /productos`, sigue el router de productos y `ProductosController.js` en presentación, `ProductoService.js` en aplicación y `ProductoRepositorySQL.js` en infraestructura. El servicio valida página, límite y filtros. El repositorio aplica la consulta a Sequelize y el controlador devuelve el resultado JSON. El [modelo y los diagramas](docs/modelo-y-arquitectura.md) muestran también el flujo de pedidos.
-
-## Contrato HTTP y autenticación
-
-| Ruta | Operaciones |
-| --- | --- |
-| `/salud`, `/openapi.json`, `/api-docs/` | Salud, contrato OpenAPI y Swagger UI. |
-| `POST /auth/registro`, `POST /auth/login` | Registro de cliente e inicio de sesión. El registro siempre asigna el rol `customer`. |
-| `/categorias`, `/productos` | CRUD. Lecturas públicas y escrituras administrativas. |
-| `/productos/:id/variantes` | Listado público. Crear, actualizar y eliminar requieren un administrador. |
-| `/clientes` | CRUD administrativo. El alta de una cuenta con contraseña se realiza mediante el registro. |
-| `/pedidos` | Crear, listar, consultar, avanzar estado o cancelar. Requiere autenticación. El cliente opera sobre sus propios pedidos. El administrador puede consultar todos y avanzar estados. |
-| `/admin/tablas` | Registra y crea tablas personalizadas. Permite listar definiciones y exportar su migración. Requiere administrador y permisos de creación de tablas en la base. |
-
-El [contrato OpenAPI](docs/openapi.json) define cuerpos, parámetros, permisos y respuestas. Con la API activa, abre `http://localhost:3000/api-docs/`. Para una operación protegida, inicia sesión con `POST /auth/login` y pega el valor de `token` en **Authorize**. Swagger añade el prefijo `Bearer`. En curl o en otro cliente, envía `Authorization: Bearer <token>`. La lógica de transporte y permisos se aplica en presentación y la firma y validación del token se implementan en `infrastructure/security/tokens.js`.
-
-Ejemplo de consulta pública en Linux:
+Abre [Swagger UI en local](http://localhost:3000/api-docs/) o importa la [colección Postman](docs/pruebas.postman_collection.json). Para una primera prueba, consulta el catálogo público.
 
 ```bash
-curl -fsS 'http://localhost:3000/productos?categoria=1&estado=DISPONIBLE&buscar=polera&ordenarPor=precio&descendente=true&pagina=1&limite=10'
+curl -fsS 'http://localhost:3000/productos?categoria=1&ordenarPor=precio&descendente=true&pagina=1&limite=10'
 ```
 
-Ajusta `categoria` al ID de tu base. La respuesta contiene `items`, `total`, `pagina`, `limite` y `totalPaginas`. El límite admitido va de 1 a 100.
+Ajusta el ID de categoría a tus datos. La respuesta incluye `items`, `total`, `pagina`, `limite` y `totalPaginas`. El límite admite valores de 1 a 100.
 
-Las respuestas de error de la API siguen la siguiente estructura:
+| Ruta | Qué puedes hacer |
+| --- | --- |
+| `/categorias`, `/productos` y `/productos/:id/variantes` | Consultar el catálogo. Para crear, editar o borrar necesitas una cuenta administradora. |
+| `/clientes` | Administrar los datos de clientes. El alta con contraseña se hace por registro. |
+| `/pedidos` | Crear y consultar pedidos propios. El administrador puede consultar todos y avanzar su estado. La cancelación se aplica a pedidos pendientes. |
+| `/admin/tablas` | Crear tablas personalizadas, listar sus definiciones y exportar su migración con permisos de administrador. |
 
-```json
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Los datos enviados no cumplen las validaciones",
-    "details": [{ "campo": "email", "mensaje": "Email inválido" }]
-  }
-}
-```
+### Iniciar sesión y revisar permisos
 
-Entre los estados que conviene mostrar en la defensa están `400` para una solicitud inválida, `401` para credenciales ausentes o inválidas, `403` para permisos insuficientes, `404` para un recurso inexistente, `409` para un conflicto y `422` para un cuerpo rechazado por validación. Consulta el contrato de cada operación para sus respuestas específicas.
+En Swagger, abre `POST /auth/login` e inicia sesión con la cuenta de prueba. Copia el campo `token` y pégalo en **Authorize**. Prueba `GET /auth/perfil` para ver la cuenta asociada. En otros clientes HTTP envía el JWT como `Authorization: Bearer <token>`. Un `401` indica que faltan credenciales válidas y un `403` que la cuenta no tiene permiso para esa operación.
 
-### Inventario y pedidos
+El router incluye `POST /auth/registro`, `/auth/refresh`, `/auth/logout`, `/auth/recuperar` y `/auth/restablecer`. El registro crea clientes y pide al menos 12 caracteres, al igual que el restablecimiento. Los cuerpos, permisos y errores se detallan en el [contrato OpenAPI](docs/openapi.json).
 
-- El stock se controla por talla y color en `product_variants`. El stock del producto refleja el total de sus variantes.
-- Si un producto tiene varias variantes, indica `varianteId` en el detalle de un pedido. El servidor calcula el precio unitario y el total desde la base.
-- El dominio comprueba que el producto esté activo y que alcance el stock de la variante. El repositorio lee el stock bajo bloqueo y guarda el pedido, sus líneas y el descuento en la misma transacción. Si falla una operación, la transacción se revierte.
-- La secuencia de avance es `PENDIENTE → CONFIRMADO → ENVIADO → ENTREGADO`. Solo se cancela un pedido pendiente. La cancelación repone el stock dentro de la transacción.
+Para publicar la autenticación aún hay que alinear la ruta de la cookie con `/auth`, completar la entrega de recuperación por correo y verificar el uso único de los tokens con solicitudes simultáneas. Con la configuración de ejemplo, la recuperación responde sin incluir el token mientras se implementa la entrega por correo.
 
-### Tablas personalizadas desde Swagger
+## Cómo se guarda un pedido
 
-Con una sesión administradora en una base de demostración, puedes enviar este cuerpo a `POST /admin/tablas`:
+Express valida el cuerpo en `presentation/` y el controlador comprueba quién puede pedir. `PedidoService`, en `application/`, entrega el caso al repositorio de `infrastructure/`. El repositorio bloquea las filas de inventario, consulta la regla de disponibilidad en `domain/` y guarda el pedido, sus líneas y el descuento de stock en la misma transacción. Si falla un paso, la operación se revierte.
 
-```json
-{
-  "nombre": "promociones",
-  "columnas": [
-    { "nombre": "titulo", "tipo": "texto", "longitud": 150, "obligatorio": true },
-    { "nombre": "descuento", "tipo": "decimal", "obligatorio": true },
-    { "nombre": "activa", "tipo": "booleano" }
-  ]
-}
-```
+El stock pertenece a cada variante. Si un producto tiene varias tallas o colores, manda el `varianteId` de lo que quieres pedir. La API calcula el precio con los datos de la base. Los estados avanzan de `PENDIENTE` a `CONFIRMADO`, `ENVIADO` y `ENTREGADO`. Cancelar un pedido pendiente repone sus unidades. [Diagrama y recorrido por archivo](docs/modelo-y-arquitectura.md)
 
-La respuesta `201` identifica la tabla física `personalizada_promociones`. Usa `GET /admin/tablas/personalizada_promociones/migracion` para obtener el nombre de archivo y el contenido del cambio de esquema. La operación permite reproducir la tabla en otra base mediante una migración revisada. Para gestionar registros de esa tabla se necesitaría implementar su propio CRUD.
-
-## Pruebas y evidencia
-
-Ejecuta las pruebas desde la revisión que se va a defender:
+## Pruebas
 
 ```bash
 git rev-parse HEAD
@@ -162,23 +99,10 @@ npm run test:integration
 npm run db:verify
 ```
 
-`npm test` ejecuta las pruebas de Node.js. La integración levanta la API, usa MySQL/MariaDB real y crea bases nuevas para los escenarios de prueba y migración. Usa credenciales de prueba con permiso para crearlas y para aplicar migraciones y triggers. Si omites `TEST_DB_NAME`, el script genera un nombre con prefijo `tiendatest_`. Las bases se conservan al finalizar y el reporte se escribe en `reports/integration.json`. `db:verify` consulta `DB_NAME` de tu entorno local.
+`npm test` ejecuta las pruebas de Node.js. La integración levanta la API con MySQL/MariaDB real y necesita una cuenta que pueda crear bases, migrar y crear triggers. El comando genera una base separada con prefijo `tiendatest_` y guarda el resultado en `reports/integration.json`. Si indicas `TEST_DB_NAME`, usa un nombre nuevo con ese mismo prefijo. `db:verify` comprueba el inventario y los pedidos en la base configurada en `.env`.
 
-Para una comprobación manual, importa la [colección Postman](docs/pruebas.postman_collection.json) y configura `baseUrl`. Usa las credenciales de demostración únicamente en tu cliente local. La colección incluye casos de CRUD, validación, recursos inexistentes y consultas filtradas. Para demostrar persistencia, crea el dato de prueba, reinicia únicamente la API, vuelve a consultarlo y completa la limpieza del caso.
-
-Registra comandos, resultados y el hash de Git en la evidencia de la revisión que vas a defender. [Evidencias registradas](docs/evidencias-pruebas.md) · [Retroalimentación](docs/retroalimentacion.md) · [Guion de defensa](docs/presentacion-y-defensa.md)
+Para probar la persistencia a mano, ejecuta los casos 10 y 11 de Postman, reinicia solo la API, recupera la categoría con el caso 12 y bórrala con el 13. [Evidencias por commit](docs/evidencias-pruebas.md) · [Retroalimentación](docs/retroalimentacion.md) · [Guion de defensa](docs/presentacion-y-defensa.md)
 
 ## Despliegue
 
-Los pasos de este README preparan el entorno local. El procedimiento de contenedores, CI/CD y Kuberos UCT está pendiente de integración y verificación. Documenta los comandos de despliegue cuando el equipo los valide, junto con la URL institucional, la revisión desplegada, el procedimiento de migración, los logs, la comprobación de salud y los pasos de reversión. Mantén los secretos en el entorno de despliegue y fuera de Git.
-
-## Equipo
-
-| Integrante | Área principal |
-| --- | --- |
-| Benjamin Aedo | Coordinación, seguimiento, documentación e integración |
-| Franco Gonzales | Dominio y datos. Para esta entrega también documenta la continuidad de las Entregas I y II. |
-| Lucas Martinez | API y lógica de negocio |
-| Francisco Martinez | Calidad y pruebas |
-
-Al preparar la entrega, vincula las ramas y los pull requests verificados con sus responsables y con el commit evaluado.
+La rama DevOps tiene una propuesta de Docker Compose con API, MySQL, phpMyAdmin y un migrador. Queda pendiente probarla con el código integrado y documentar la URL de Kuberos UCT, los comandos de operación y el procedimiento para volver a una versión compatible. [Rama de integración DevOps](https://github.com/FrancoGonzalez-B/ProyectBackend/tree/implementacion-devops-backend)
