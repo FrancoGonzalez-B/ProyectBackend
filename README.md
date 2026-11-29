@@ -15,7 +15,7 @@ npm --version
 node -e 'console.log(require.resolve("./presentation/errorHandlers"))'
 ```
 
-Usa la revisión acordada por el equipo. Si el último comando devuelve `MODULE_NOT_FOUND`, detén la preparación. El commit `57c59b7` quitó `presentation/` y `app.js` depende de esa carpeta para arrancar. La comprobación solo necesita Node. Repite el comando en la revisión que recupere la capa HTTP.
+Usa la revisión acordada por el equipo. La capa HTTP se recuperó en `50eb987`. Si la comprobación devuelve `MODULE_NOT_FOUND`, revisa el hash de tu copia antes de preparar la base. El commit `57c59b7` eliminaba módulos que `app.js` necesita para arrancar.
 
 ```bash
 npm ci
@@ -131,7 +131,7 @@ Entre los estados que conviene mostrar en la defensa están `400` para una solic
 
 - El stock se controla por talla y color en `product_variants`. El stock del producto refleja el total de sus variantes.
 - Si un producto tiene varias variantes, indica `varianteId` en el detalle de un pedido. El servidor calcula el precio unitario y el total desde la base.
-- El pedido, sus líneas y el descuento de stock forman una transacción. Si el stock es insuficiente, la transacción se revierte.
+- El dominio comprueba que el producto esté activo y que alcance el stock de la variante. El repositorio lee el stock bajo bloqueo y guarda el pedido, sus líneas y el descuento en la misma transacción. Si falla una operación, la transacción se revierte.
 - La secuencia de avance es `PENDIENTE → CONFIRMADO → ENVIADO → ENTREGADO`. Solo se cancela un pedido pendiente. La cancelación repone el stock dentro de la transacción.
 
 ### Tablas personalizadas desde Swagger
@@ -153,7 +153,7 @@ La respuesta `201` identifica la tabla física `personalizada_promociones`. Usa 
 
 ## Pruebas y evidencia
 
-Después de confirmar que la capa HTTP está disponible, ejecuta:
+Ejecuta las pruebas desde la revisión que se va a defender:
 
 ```bash
 git rev-parse HEAD

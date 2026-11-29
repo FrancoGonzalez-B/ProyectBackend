@@ -133,7 +133,7 @@ Las claves foráneas, restricciones e índices se crean mediante las migraciones
 
 ## Diagrama de capas y recorrido de una solicitud
 
-El recorrido HTTP siguiente corresponde al código de `9795d71`. El commit `57c59b7` eliminó la capa `presentation/` mientras `app.js` seguía importándola. La incidencia y las comprobaciones de recuperación están en [el registro de retroalimentación](retroalimentacion.md).
+El commit `50eb987` recuperó desde `9795d71` la capa HTTP que usa este recorrido. El cierre de la incidencia está en [el registro de retroalimentación](retroalimentacion.md).
 
 ```mermaid
 flowchart LR
@@ -143,6 +143,7 @@ flowchart LR
     Controlador --> Servicio["PedidoService"]
     Servicio --> Repositorio["PedidoRepositorySQL inyectado"]
     Servicio -.-> Contrato["PedidoRepository: métodos esperados"]
+    Repositorio --> Disponibilidad["Producto: regla de disponibilidad"]
     Repositorio --> Modelo["Modelos Sequelize"]
     Modelo --> MySQL[("MySQL / MariaDB")]
 ```
@@ -153,4 +154,4 @@ flowchart LR
 2. `presentation/routes/pedidos.js` aplica `validarPedidoCrear`, de `presentation/dtos/PedidoDTO.js`, para revisar el cuerpo de la solicitud.
 3. `presentation/controllers/PedidosController.js` verifica que la identidad coincida con el cliente del pedido o tenga rol de administrador. Delega la creación y devuelve `201` con el pedido si se guarda.
 4. `application/services/PedidoService.js` delega al repositorio que recibió en el constructor. `domain/repositories/PedidoRepository.js` documenta operaciones como crear, listar y obtener. En ejecución, el servicio llama directamente a la implementación inyectada.
-5. `infrastructure/repositories/PedidoRepositorySQL.js` abre una transacción y bloquea las filas que necesita para leer el inventario. Comprueba disponibilidad y stock, calcula el total, guarda el pedido y sus detalles y descuenta el inventario. Una excepción revierte los cambios de esa transacción. La extracción de la regla de stock hacia dominio está registrada como pendiente.
+5. `infrastructure/repositories/PedidoRepositorySQL.js` abre una transacción, bloquea las filas que necesita para leer el inventario y llama a `Producto.validarDisponibilidadDeVariante` con el estado del producto, el stock de la variante y la cantidad solicitada. El repositorio calcula el total, guarda el pedido y sus detalles y descuenta el inventario. Si se produce una excepción, la transacción se revierte.

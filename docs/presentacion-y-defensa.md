@@ -28,14 +28,14 @@ La exposición y la demostración duran 10 minutos y admiten hasta 15 diapositiv
 
 ## Recorrido de un pedido, archivo por archivo
 
-El recorrido HTTP se basa en la implementación conservada en `9795d71`. La revisión `57c59b7` eliminó `presentation/` aunque `app.js` sigue importándola. Antes de ensayar, confirmar que los archivos existen en el commit que se va a mostrar y comprobar que el flujo funciona.
+La capa HTTP de este recorrido se recuperó en `50eb987`. Antes de ensayar, usa la revisión que se va a mostrar y comprueba que responda.
 
 1. [`app.js`](../app.js) ensambla Express, registra el middleware de autenticación de pedidos e inyecta `PedidoRepositorySQL` en `PedidoService`.
 2. `presentation/middlewares/auth.js` verifica el Bearer y carga al usuario. `presentation/routes/pedidos.js` conecta el POST con `presentation/dtos/PedidoDTO.js` y con el controlador. El DTO comprueba la forma de la entrada, por ejemplo los IDs y las cantidades de los detalles.
 3. `presentation/controllers/PedidosController.js` comprueba si el usuario puede crear el pedido para ese cliente. Llama al servicio y responde `201` cuando el pedido se guarda.
 4. [`application/services/PedidoService.js`](../application/services/PedidoService.js) expone el caso de uso y delega la creación en el repositorio inyectado.
 5. [`infrastructure/repositories/PedidoRepositorySQL.js`](../infrastructure/repositories/PedidoRepositorySQL.js) abre una transacción, bloquea las filas de los productos y variantes pertinentes, comprueba disponibilidad, calcula el importe con [`domain/money.js`](../domain/money.js) y guarda pedido, detalles y cambios de inventario. La transacción se revierte si falla una operación.
-6. [`domain/entities/Pedido.js`](../domain/entities/Pedido.js) expresa las transiciones y permite cancelar solo pedidos pendientes. En el código revisado, la comprobación de disponibilidad y stock de la creación aún está en el repositorio. Para defender una futura extracción, mostrar la regla de dominio y comprobar que la lectura del stock y la escritura siguen dentro de la misma transacción.
+6. [`domain/entities/Producto.js`](../domain/entities/Producto.js) decide si un producto activo tiene existencias suficientes para la cantidad solicitada. La lectura protegida y la escritura siguen en el repositorio. [`domain/entities/Pedido.js`](../domain/entities/Pedido.js) expresa las transiciones y permite cancelar solo pedidos pendientes.
 
 ## Demostraciones y evidencia
 
@@ -50,11 +50,11 @@ Registrar el hash con `git rev-parse HEAD`. Preparar una base de prueba, cuentas
 | Ruta protegida sin credencial o con un rol insuficiente | `401` sin identidad válida y `403` cuando el usuario autenticado carece de permiso. | Caso `Protección401/403` en [integración](../integration/run.cjs). |
 | Persistencia tras reiniciar la API | La categoría temporal creada antes del reinicio se puede leer después. Eliminarla al finalizar. | [Colección Postman](pruebas.postman_collection.json) y [registro de evidencias](evidencias-pruebas.md). |
 
-En una revisión que arranque, `npm test` ejecuta el conjunto local y `npm run test:integration` ejecuta las comprobaciones de MySQL y HTTP. La integración escribe `reports/integration.json`. [El registro de evidencias](evidencias-pruebas.md) incluye resultados históricos. Para la defensa, reunir los resultados del commit evaluado y relacionarlos con los casos de la tabla y la observación que verifican. Evitar mostrar tokens, contraseñas o valores del entorno.
+`npm test` ejecuta el conjunto local y `npm run test:integration` ejecuta las comprobaciones de MySQL y HTTP. La integración escribe `reports/integration.json`. [El registro de evidencias](evidencias-pruebas.md) distingue las ejecuciones por revisión. Para la defensa, vincula los resultados del commit evaluado con los casos de la tabla y con las observaciones que verifican. Mantén en privado los tokens, contraseñas y valores del entorno.
 
 ### Pendientes para la Entrega III
 
-- Confirmar con API la recuperación de `presentation/` y volver a comprobar los flujos de las Entregas I y II. El registro en `docs/retroalimentacion.md` debe vincular las observaciones con los commits y sus comprobaciones.
+- Repetir los flujos de las Entregas I y II sobre la revisión que el equipo integre para la entrega. El [registro de retroalimentación](retroalimentacion.md) vincula los cambios con sus comprobaciones.
 - Confirmar en la revisión final el ciclo de JWT, renovación, cierre de sesión y recuperación de contraseña con rechazo del segundo uso. El código de seguridad revisado emite un token firmado propio para registro e inicio de sesión.
 - Reunir resultados de pruebas unitarias, de integración y de extremo a extremo, incluidos los casos nuevos de seguridad. Guardar la salida del pipeline y el resultado de un control fallido que bloquee la promoción.
 - Confirmar con integración y despliegue los contenedores, la URL de Kuberos UCT, el commit desplegado y la evidencia de salud. Llevar anotados el procedimiento de migración y la forma de volver a una revisión compatible.
