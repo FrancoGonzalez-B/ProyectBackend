@@ -1,11 +1,11 @@
 const express = require('express');
-const router = express.Router();
 const PedidosController = require('../controllers/PedidosController');
 const { validarDTO } = require('../middlewares/validarDTO');
 const { validarId } = require('../middlewares/validarId');
 const { validarCambioEstado, validarPedidoCrear } = require('../dtos/PedidoDTO');
 
 function init(pedidoService) {
+  const router = express.Router();
   const controller = new PedidosController({ pedidoService });
 
   router.post('', validarDTO(validarPedidoCrear), (req, res, next) => controller.crear(req, res, next));

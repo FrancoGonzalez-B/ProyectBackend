@@ -47,7 +47,7 @@ function crearRouterAuth({ usuarios, secret } = {}) {
     const now = Date.now();
     for (const [key, entry] of attempts)
       if (entry.until <= now) attempts.delete(key);
-    const key = req.ip || 'local';
+    const key = `${req.path}:${req.ip || 'local'}`;
     const entry = attempts.get(key) || {
       count: 0,
       until: now + 15 * 60 * 1000,
@@ -71,6 +71,15 @@ function crearRouterAuth({ usuarios, secret } = {}) {
       attempts.delete(attempts.keys().next().value);
     entry.count++;
     attempts.set(key, entry);
+    res.once('finish', () => {
+      if (![401, 409, 422].includes(res.statusCode)) {
+        const current = attempts.get(key);
+        if (current === entry) {
+          current.count = Math.max(0, current.count - 1);
+          if (current.count === 0) attempts.delete(key);
+        }
+      }
+    });
     return next();
   };
 

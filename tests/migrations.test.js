@@ -15,8 +15,27 @@ const migrationPaths = [
 
 test('all migrations create every column required by the runtime models', async () => {
   const schema = new Map();
+
   const queryInterface = {
-    sequelize: { query: async () => [[], {}] },
+    sequelize: {
+      query: async (statement) => {
+        const alter = String(statement).match(
+          /ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)`?\s+([\s\S]*)/i
+        );
+
+        if (alter) {
+          const [, table, changes] = alter;
+
+          for (const match of changes.matchAll(
+            /\bADD\s+COLUMN\s+`?([a-zA-Z0-9_]+)`?/gi
+          )) {
+            schema.get(table)?.add(match[1]);
+          }
+        }
+
+        return [[], {}];
+      },
+    },
     createTable: async (table, columns) =>
       schema.set(table, new Set(Object.keys(columns))),
     addColumn: async (table, column) => schema.get(table).add(column),
@@ -43,14 +62,18 @@ test('all migrations create every column required by the runtime models', async 
     db.DetallePedido,
     db.Variante,
   ];
+
   for (const model of models) {
     const columns = schema.get(model.tableName);
+
     assert.ok(columns, `migration did not create ${model.tableName}`);
+
     for (const attribute of Object.values(model.rawAttributes)) {
       const column = attribute.field || attribute.fieldName;
+
       assert.ok(
         columns.has(column),
-        `${model.tableName}.${column} is missing from migrations`,
+        `${model.tableName}.${column} is missing from migrations`
       );
     }
   }

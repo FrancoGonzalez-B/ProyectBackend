@@ -2,48 +2,38 @@
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    // Campos solicitados para los clientes existentes.
-    await queryInterface.addColumn('users', 'telefono', {
-      type: Sequelize.STRING(30),
-      allowNull: true,
-    });
-    await queryInterface.addColumn('users', 'direccion', {
-      type: Sequelize.STRING(500),
-      allowNull: true,
-    });
+    const sql = queryInterface.sequelize;
 
-    // Campos solicitados para controlar el inventario a nivel de producto.
-    await queryInterface.addColumn('products', 'stock', {
-      type: Sequelize.INTEGER,
-      allowNull: false,
-      defaultValue: 0,
-    });
-    await queryInterface.addColumn('products', 'sku', {
-      type: Sequelize.STRING(80),
-      allowNull: true,
-    });
+    await sql.query(`
+      ALTER TABLE users
+      ADD COLUMN telefono VARCHAR(30) NULL,
+      ADD COLUMN direccion VARCHAR(500) NULL
+    `);
 
-    // Los productos existentes necesitan un SKU antes de imponer unicidad y NOT NULL.
-    await queryInterface.sequelize.query(
-      "UPDATE products SET sku = CONCAT('SKU-', id) WHERE sku IS NULL",
+    await sql.query(`
+      ALTER TABLE products
+      ADD COLUMN stock INT NOT NULL DEFAULT 0,
+      ADD COLUMN sku VARCHAR(80) NULL
+    `);
+
+    await sql.query(
+      "UPDATE products SET sku = CONCAT('SKU-', id) WHERE sku IS NULL"
     );
-    await queryInterface.sequelize.query(
-      `UPDATE products
-       SET stock = (
-         SELECT COALESCE(SUM(product_variants.stock), 0)
-         FROM product_variants
-         WHERE product_variants.productId = products.id
-       )`,
-    );
-    await queryInterface.changeColumn('products', 'sku', {
-      type: Sequelize.STRING(80),
-      allowNull: false,
-    });
-    await queryInterface.addConstraint('products', {
-      fields: ['sku'],
-      type: 'unique',
-      name: 'products_sku_unique',
-    });
+
+    await sql.query(`
+      UPDATE products
+      SET stock = (
+        SELECT COALESCE(SUM(product_variants.stock), 0)
+        FROM product_variants
+        WHERE product_variants.productId = products.id
+      )
+    `);
+
+    await sql.query(`
+      ALTER TABLE products
+      MODIFY COLUMN sku VARCHAR(80) NOT NULL,
+      ADD CONSTRAINT products_sku_unique UNIQUE (sku)
+    `);
 
     await queryInterface.createTable('pedidos', {
       id: { type: Sequelize.INTEGER, autoIncrement: true, primaryKey: true, allowNull: false },
@@ -87,6 +77,7 @@ module.exports = {
       createdAt: { type: Sequelize.DATE, allowNull: false },
       updatedAt: { type: Sequelize.DATE, allowNull: false },
     });
+
     await queryInterface.addConstraint('detalles_pedido', {
       fields: ['pedido_id', 'producto_id'],
       type: 'unique',
