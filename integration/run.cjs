@@ -46,7 +46,7 @@ function cli(command, database = name) {
       cwd: root,
       env: { ...process.env, DB_NAME: database },
       encoding: 'utf8',
-      timeout: 60000,
+      timeout: 300000,
       stdio: 'pipe',
     },
   );

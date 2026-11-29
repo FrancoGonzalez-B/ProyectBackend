@@ -116,6 +116,35 @@ test('unit: autenticar devuelve 401 sin token o con token invalido', async () =>
   assert.equal(calledNext, false);
 });
 
+test('unit: access token queda invalidado al cambiar tokenVersion', async () => {
+  const access = signToken(10, {
+    role: 'customer',
+    tokenVersion: 1,
+    secret: SECRET,
+  });
+  const fakeUsers = {
+    findByPk: async () => ({
+      id: 10,
+      role: 'customer',
+      tokenVersion: 2,
+    }),
+  };
+  const authMw = crearAutenticacion({ usuarios: fakeUsers, secret: SECRET });
+  const res = crearResMock();
+  let calledNext = false;
+
+  await authMw(
+    { headers: { authorization: `Bearer ${access}` } },
+    res,
+    () => {
+      calledNext = true;
+    },
+  );
+
+  assert.equal(res.statusCode, 401);
+  assert.equal(calledNext, false);
+});
+
 test('unit: autorizarRoles, soloAdmin y exigirPropietario aplican 403 y permiten acceso valido', () => {
   const adminOnly = autorizarRoles('admin');
   const resForbidden = crearResMock();

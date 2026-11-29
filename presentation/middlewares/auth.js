@@ -23,9 +23,15 @@ function crearAutenticacion({ usuarios, secret } = {}) {
       }
       const model = usuarios || require('../../infrastructure/models').Usuario;
       const usuario = await model.findByPk(claims.sub, {
-        attributes: ['id', 'role'],
+        attributes: ['id', 'role', 'tokenVersion'],
       });
       if (!usuario) {
+        return reject(res, 401, 'UNAUTHORIZED', 'Token inválido o expirado');
+      }
+      if (
+        (usuario.tokenVersion ?? 0) !==
+        claims.tokenVersion
+      ) {
         return reject(res, 401, 'UNAUTHORIZED', 'Token inválido o expirado');
       }
       req.usuario = { id: usuario.id, role: usuario.role };
