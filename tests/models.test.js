@@ -20,3 +20,15 @@ test('API models share the migration connection and use matching database fields
   assert.equal(db.DetallePedido.rawAttributes.pedidoId.field, 'pedido_id');
   assert.equal(db.DetallePedido.rawAttributes.precioUnitario.field, 'precio_unitario');
 });
+
+test('productos y variantes conservan sus asociaciones para consultar el catálogo', () => {
+  const variantes = db.Producto.associations.variantes;
+  const producto = db.Variante.associations.producto;
+
+  assert.ok(variantes);
+  assert.equal(variantes.target, db.Variante);
+  assert.equal(variantes.foreignKey, 'productId');
+  assert.ok(producto);
+  assert.equal(producto.target, db.Producto);
+  assert.equal(producto.foreignKey, 'productId');
+});

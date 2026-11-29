@@ -8,6 +8,13 @@ const Variante = require('./Variante');
 const RefreshToken = require('./RefreshToken');
 const PasswordResetToken = require('./PasswordResetToken');
 
+Producto.hasMany(Variante, {
+  foreignKey: 'productId',
+  as: 'variantes',
+  onDelete: 'CASCADE',
+});
+Variante.belongsTo(Producto, { foreignKey: 'productId', as: 'producto' });
+
 Variante.hasMany(DetallePedido, {
   foreignKey: 'varianteId',
   as: 'detalles',
