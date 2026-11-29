@@ -33,6 +33,7 @@ function signToken(
   userId,
   {
     role = 'customer',
+    tokenVersion = 0,
     secret = process.env.AUTH_SECRET,
     now = Date.now(),
     ttl = DEFAULT_ACCESS_TTL,
@@ -42,6 +43,8 @@ function signToken(
   if (
     !Number.isSafeInteger(userId) ||
     userId <= 0 ||
+    !Number.isSafeInteger(tokenVersion) ||
+    tokenVersion < 0 ||
     !Number.isInteger(ttl) ||
     ttl < 1 ||
     ttl > 86400
@@ -53,6 +56,7 @@ function signToken(
     {
       sub: userId,
       role,
+      tokenVersion,
       typ: 'access',
       iat,
       exp: iat + ttl,
@@ -81,6 +85,8 @@ function verifyToken(
       data.typ !== 'access' ||
       !Number.isSafeInteger(data.sub) ||
       data.sub <= 0 ||
+      !Number.isSafeInteger(data.tokenVersion) ||
+      data.tokenVersion < 0 ||
       !Number.isSafeInteger(data.iat) ||
       !Number.isSafeInteger(data.exp) ||
       data.exp <= seconds ||
@@ -200,10 +206,15 @@ function signPasswordResetToken(
     now === undefined
       ? Math.floor(Date.now() / 1000)
       : Math.floor(Number(now) / 1000);
-  const expiresIn =
-    Number.isSafeInteger(Number(ttl)) && Number(ttl) > 0
-      ? Number(ttl)
-      : DEFAULT_RESET_TTL;
+  const numericTtl = Number(ttl);
+  if (
+    !Number.isSafeInteger(numericTtl) ||
+    numericTtl < 30 ||
+    numericTtl > DEFAULT_RESET_TTL
+  ) {
+    throw new Error('TTL de recuperación inválido');
+  }
+  const expiresIn = numericTtl;
   const jti = randomBytes(16).toString('hex');
   const token = jwt.sign(
     {
