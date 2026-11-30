@@ -11,6 +11,9 @@ const migrationPaths = [
   '../database/migrations/20261102000100-add-orders-and-order-fields',
   '../database/migrations/20261103000100-reconcile-data-and-inventory',
   '../database/migrations/20261103000200-register-custom-tables',
+  '../database/migrations/20261130000100-create-refresh-tokens',
+  '../database/migrations/20261130000200-add-token-version-and-password-reset-tokens',
+  '../database/migrations/20261130000300-add-password-reset-user-fk',
 ];
 
 test('all migrations create every column required by the runtime models', async () => {

@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const swaggerUi = require('swagger-ui-express');
 const errorHandler = require('./presentation/errorHandlers');
 const { conectar } = require('./infrastructure/database');
@@ -52,6 +53,7 @@ const { init: initPedidos } = require('./presentation/routes/pedidos');
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(cookieParser());
 
 app.use('/auth', crearRouterAuth());
 app.use(
@@ -107,6 +109,7 @@ app.use(errorHandler);
 
 async function start() {
   require('./infrastructure/security/tokens').validarConfiguracionAuth();
+  require('./infrastructure/email/passwordResetMailer').validatePasswordResetMailerConfig();
   await conectar();
   const port = Number(process.env.PORT || 3000);
   return app.listen(port, () => {
