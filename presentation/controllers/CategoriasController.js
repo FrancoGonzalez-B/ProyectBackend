@@ -23,7 +23,9 @@ class CategoriasController {
 
   async obtener(req, res, next) {
     try {
-      const categoria = await this.categoriaService.obtener(Number(req.params.id));
+      const categoria = await this.categoriaService.obtener(
+        Number(req.params.id),
+      );
       return res.json(categoria);
     } catch (err) {
       next(err);
@@ -32,7 +34,10 @@ class CategoriasController {
 
   async actualizar(req, res, next) {
     try {
-      const categoria = await this.categoriaService.actualizar(Number(req.params.id), req.body);
+      const categoria = await this.categoriaService.actualizar(
+        Number(req.params.id),
+        req.body,
+      );
       return res.json(categoria);
     } catch (err) {
       next(err);

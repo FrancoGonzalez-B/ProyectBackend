@@ -63,10 +63,9 @@ module.exports = {
             ],
             { transaction },
           );
-          [customers] = await find(
-            'SELECT id FROM users WHERE email=:email',
-            { email: example.customer.email },
-          );
+          [customers] = await find('SELECT id FROM users WHERE email=:email', {
+            email: example.customer.email,
+          });
           await remember('users', customers.id);
         }
 
@@ -232,11 +231,7 @@ module.exports = {
           );
       }
 
-      for (const tableName of [
-        'detalles_pedido',
-        'pedidos',
-        'users',
-      ]) {
+      for (const tableName of ['detalles_pedido', 'pedidos', 'users']) {
         const ids = idsFor(tableName);
         if (ids.length)
           await queryInterface.bulkDelete(

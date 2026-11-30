@@ -27,11 +27,13 @@ const mapProduct = (product) => {
     imageUrl: data.imageUrl,
     isActive: data.isActive,
     categoryId: data.categoryId,
-    category: data.category ? {
-      id: data.category.id,
-      name: data.category.name,
-      slug: data.category.slug,
-    } : undefined,
+    category: data.category
+      ? {
+          id: data.category.id,
+          name: data.category.name,
+          slug: data.category.slug,
+        }
+      : undefined,
     variants: data.variants ? data.variants.map(mapVariant) : undefined,
   };
 };

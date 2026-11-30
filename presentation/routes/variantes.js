@@ -34,15 +34,13 @@ module.exports = function routes(service) {
       !Number.isSafeInteger(Number(req.params.id)) ||
       Number(req.params.id) < 1
     )
-      return res
-        .status(400)
-        .json({
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'ID inválido',
-            details: [],
-          },
-        });
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'ID inválido',
+          details: [],
+        },
+      });
     next();
   });
   router.get('/', async (req, res, next) => {
@@ -55,15 +53,13 @@ module.exports = function routes(service) {
   router.use(autenticar, soloAdmin);
   router.param('varianteId', (req, res, next, id) => {
     if (!Number.isSafeInteger(Number(id)) || Number(id) < 1)
-      return res
-        .status(400)
-        .json({
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Variante ID inválido',
-            details: [],
-          },
-        });
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Variante ID inválido',
+          details: [],
+        },
+      });
     next();
   });
   router.post('/', validarDTO(validar), async (req, res, next) => {

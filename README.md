@@ -88,7 +88,12 @@ Inicia sesión como administrador con `/auth/login`, copia el token en **Authori
 {
   "nombre": "promociones",
   "columnas": [
-    { "nombre": "titulo", "tipo": "texto", "longitud": 150, "obligatorio": true },
+    {
+      "nombre": "titulo",
+      "tipo": "texto",
+      "longitud": 150,
+      "obligatorio": true
+    },
     { "nombre": "descuento", "tipo": "decimal", "obligatorio": true },
     { "nombre": "activa", "tipo": "booleano" }
   ]
@@ -108,7 +113,12 @@ Esta herramienta requiere permisos administrativos y una cuenta MySQL con permis
   "token": "TOKEN_TEMPORAL",
   "tipo": "Bearer",
   "expiraEn": 3600,
-  "usuario": { "id": 1, "nombre": "Cliente Ejemplo", "email": "cliente@example.test", "role": "customer" }
+  "usuario": {
+    "id": 1,
+    "nombre": "Cliente Ejemplo",
+    "email": "cliente@example.test",
+    "role": "customer"
+  }
 }
 ```
 
@@ -223,9 +233,9 @@ Actualizar OpenAPI y pruebas junto con cualquier cambio del contrato de endpoint
 
 Completar con los nombres reales del grupo antes de la entrega. El grupo está compuesto por cuatro integrantes; coordinación y documentación/integración se combinan, como permite la pauta. Falta completar la rama y el pull request individual de cada persona con sus enlaces verificables.
 
-| Integrante | Área principal | Rama / pull request |
-| --- | --- | --- |
-| Benjamin Aedo | Coordinación y seguimiento; documentación e integración | Pendiente |
-| Franco Gonzales | Dominio y datos | Pendiente |
-| Lucas Martinez | API y lógica de negocio | Pendiente |
-| Francisco Martinez | Calidad y pruebas | Pendiente |
+| Integrante         | Área principal                                          | Rama / pull request |
+| ------------------ | ------------------------------------------------------- | ------------------- |
+| Benjamin Aedo      | Coordinación y seguimiento; documentación e integración | Pendiente           |
+| Franco Gonzales    | Dominio y datos                                         | Pendiente           |
+| Lucas Martinez     | API y lógica de negocio                                 | Pendiente           |
+| Francisco Martinez | Calidad y pruebas                                       | Pendiente           |

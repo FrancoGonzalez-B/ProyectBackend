@@ -64,7 +64,11 @@ function crearResMock() {
 }
 
 test('unit: rechaza access JWT manipulado, expirado o de otro proposito', () => {
-  const validToken = signToken(7, { role: 'customer', secret: SECRET, ttl: 900 });
+  const validToken = signToken(7, {
+    role: 'customer',
+    secret: SECRET,
+    ttl: 900,
+  });
   assert.ok(verifyToken(validToken, { secret: SECRET }));
 
   const tampered = `${validToken.slice(0, -4)}xxxx`;
@@ -155,9 +159,12 @@ test('unit: el restablecimiento rechaza un JWT expirado o de proposito distinto'
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const handler = router.stack.find(
-    (layer) => layer.route?.path === '/restablecer' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const handler = router.stack
+    .find(
+      (layer) =>
+        layer.route?.path === '/restablecer' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
   const tokens = [
     signPasswordResetToken(18, {
       secret: SECRET,
@@ -225,13 +232,9 @@ test('unit: access token queda invalidado al cambiar tokenVersion', async () => 
   const res = crearResMock();
   let calledNext = false;
 
-  await authMw(
-    { headers: { authorization: `Bearer ${access}` } },
-    res,
-    () => {
-      calledNext = true;
-    },
-  );
+  await authMw({ headers: { authorization: `Bearer ${access}` } }, res, () => {
+    calledNext = true;
+  });
 
   assert.equal(res.statusCode, 401);
   assert.equal(calledNext, false);
@@ -274,13 +277,16 @@ test('unit: login rechaza credenciales invalidas con 401 y politica rechaza clav
     },
   };
   const router = crearRouterAuth({ usuarios: fakeUsers, secret: SECRET });
-  const loginHandler = router.stack.find(
-    (layer) => layer.route?.path === '/login' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const loginHandler = router.stack
+    .find((layer) => layer.route?.path === '/login' && layer.route.methods.post)
+    .route.stack.at(-1).handle;
 
   const resLogin = crearResMock();
   await loginHandler(
-    { body: { email: 'noexiste@tienda.cl', password: 'Password123!' }, ip: '127.0.0.1' },
+    {
+      body: { email: 'noexiste@tienda.cl', password: 'Password123!' },
+      ip: '127.0.0.1',
+    },
     resLogin,
     (err) => {
       if (err) throw err;
@@ -289,9 +295,11 @@ test('unit: login rechaza credenciales invalidas con 401 y politica rechaza clav
   assert.equal(resLogin.statusCode, 401);
   assert.equal(resLogin.body.error.code, 'UNAUTHORIZED');
 
-  const regHandler = router.stack.find(
-    (layer) => layer.route?.path === '/registro' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const regHandler = router.stack
+    .find(
+      (layer) => layer.route?.path === '/registro' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
   const resShortPass = crearResMock();
   await regHandler(
     {
@@ -312,7 +320,10 @@ test('unit: login rechaza credenciales invalidas con 401 y politica rechaza clav
 });
 
 test('unit: refresh detecta reutilizacion de token revocado y revoca toda la familia', async () => {
-  const revokedRefresh = signRefreshToken(9, { familyId: 'fam-99', secret: SECRET });
+  const revokedRefresh = signRefreshToken(9, {
+    familyId: 'fam-99',
+    secret: SECRET,
+  });
   let revokedFamilyCalled = null;
 
   const fakeRefreshRepo = {
@@ -328,14 +339,18 @@ test('unit: refresh detecta reutilizacion de token revocado y revoca toda la fam
   };
 
   const router = crearRouterAuth({
-    usuarios: { findByPk: async () => ({ id: 9, role: 'customer', tokenVersion: 0 }) },
+    usuarios: {
+      findByPk: async () => ({ id: 9, role: 'customer', tokenVersion: 0 }),
+    },
     refreshTokens: fakeRefreshRepo,
     secret: SECRET,
     refreshSecret: SECRET,
   });
-  const refreshHandler = router.stack.find(
-    (layer) => layer.route?.path === '/refresh' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const refreshHandler = router.stack
+    .find(
+      (layer) => layer.route?.path === '/refresh' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
 
   const resReuse = crearResMock();
   await refreshHandler(
@@ -361,10 +376,11 @@ test('unit: recuperación responde igual aunque el usuario no exista', async () 
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const recuperarHandler = router.stack.find(
-    (layer) =>
-      layer.route?.path === '/recuperar' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const recuperarHandler = router.stack
+    .find(
+      (layer) => layer.route?.path === '/recuperar' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
 
   const res = crearResMock();
   await recuperarHandler(
@@ -389,10 +405,12 @@ test('unit: restablecer rechaza contraseña corta y token alterado', async () =>
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const restablecerHandler = router.stack.find(
-    (layer) =>
-      layer.route?.path === '/restablecer' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const restablecerHandler = router.stack
+    .find(
+      (layer) =>
+        layer.route?.path === '/restablecer' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
 
   const reset = signPasswordResetToken(13, { secret: SECRET });
   const resShort = crearResMock();
@@ -450,10 +468,12 @@ test('unit: restablecer rechaza un token ya consumido', async () => {
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const restablecerHandler = router.stack.find(
-    (layer) =>
-      layer.route?.path === '/restablecer' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const restablecerHandler = router.stack
+    .find(
+      (layer) =>
+        layer.route?.path === '/restablecer' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
 
   const res = crearResMock();
   await restablecerHandler(
@@ -528,10 +548,12 @@ test('unit: restablecer consume el token, cambia hash y revoca sesiones', async 
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const restablecerHandler = router.stack.find(
-    (layer) =>
-      layer.route?.path === '/restablecer' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const restablecerHandler = router.stack
+    .find(
+      (layer) =>
+        layer.route?.path === '/restablecer' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
 
   const res = crearResMock();
   await restablecerHandler(
@@ -597,10 +619,12 @@ test('unit: solo el primer restablecimiento concurrente consume el token', async
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const restablecerHandler = router.stack.find(
-    (layer) =>
-      layer.route?.path === '/restablecer' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const restablecerHandler = router.stack
+    .find(
+      (layer) =>
+        layer.route?.path === '/restablecer' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
 
   const [first, second] = await Promise.all(
     ['Clave-Primera-2026!', 'Clave-Segunda-2026!'].map(async (password) => {
@@ -617,7 +641,6 @@ test('unit: solo el primer restablecimiento concurrente consume el token', async
   );
 
   assert.ok(
-    (first === 200 && second === 409) ||
-      (first === 409 && second === 200),
+    (first === 200 && second === 409) || (first === 409 && second === 200),
   );
 });

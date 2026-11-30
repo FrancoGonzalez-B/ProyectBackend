@@ -1,0 +1,9 @@
+node_modules/
+coverage/
+reports/
+dist/
+integration/reports/
+*.log
+.env
+.env.*
+!.env.example

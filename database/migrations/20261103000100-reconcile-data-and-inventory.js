@@ -5,12 +5,12 @@ module.exports = {
     const sql = (text, options) => q.sequelize.query(text, options);
     const normalize = (value) => String(value).replace(/\s/g, '').toUpperCase();
     const expectedStatus = normalize(
-      "ENUM('PENDIENTE','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO')"
+      "ENUM('PENDIENTE','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO')",
     );
 
     for (const suffix of ['insert', 'update', 'delete']) {
       await sql(
-        `DROP TRIGGER IF EXISTS product_variants_after_${suffix}_sync_stock`
+        `DROP TRIGGER IF EXISTS product_variants_after_${suffix}_sync_stock`,
       );
     }
 
@@ -23,7 +23,7 @@ module.exports = {
       users.passwordHash.allowNull !== true
     ) {
       await sql(
-        'ALTER TABLE users MODIFY COLUMN passwordHash VARCHAR(255) NULL'
+        'ALTER TABLE users MODIFY COLUMN passwordHash VARCHAR(255) NULL',
       );
     }
 
@@ -31,9 +31,7 @@ module.exports = {
       normalize(products.description.type) !== 'TEXT' ||
       products.description.allowNull !== true
     ) {
-      await sql(
-        'ALTER TABLE products MODIFY COLUMN description TEXT NULL'
-      );
+      await sql('ALTER TABLE products MODIFY COLUMN description TEXT NULL');
     }
 
     const orderChanges = [];
@@ -43,9 +41,7 @@ module.exports = {
       orders.total.allowNull !== false ||
       Number(orders.total.defaultValue) !== 0
     ) {
-      orderChanges.push(
-        'MODIFY COLUMN total DECIMAL(14,2) NOT NULL DEFAULT 0'
-      );
+      orderChanges.push('MODIFY COLUMN total DECIMAL(14,2) NOT NULL DEFAULT 0');
     }
 
     const statusNeedsConversion =
@@ -53,17 +49,15 @@ module.exports = {
 
     if (statusNeedsConversion) {
       const [unknown] = await sql(
-        "SELECT id FROM pedidos WHERE UPPER(estado) NOT IN ('PENDIENTE','PAGADO','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO')"
+        "SELECT id FROM pedidos WHERE UPPER(estado) NOT IN ('PENDIENTE','PAGADO','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO')",
       );
 
       if (unknown.length) {
-        throw new Error(
-          'Hay estados desconocidos; corregir antes de migrar'
-        );
+        throw new Error('Hay estados desconocidos; corregir antes de migrar');
       }
 
       orderChanges.push(
-        "MODIFY COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE'"
+        "MODIFY COLUMN estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE'",
       );
     }
 
@@ -73,11 +67,11 @@ module.exports = {
 
     if (statusNeedsConversion) {
       await sql(
-        "UPDATE pedidos SET estado=CASE WHEN UPPER(estado)='PAGADO' THEN 'CONFIRMADO' ELSE UPPER(estado) END"
+        "UPDATE pedidos SET estado=CASE WHEN UPPER(estado)='PAGADO' THEN 'CONFIRMADO' ELSE UPPER(estado) END",
       );
 
       await sql(
-        "ALTER TABLE pedidos MODIFY COLUMN estado ENUM('PENDIENTE','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO') NOT NULL DEFAULT 'PENDIENTE'"
+        "ALTER TABLE pedidos MODIFY COLUMN estado ENUM('PENDIENTE','CONFIRMADO','ENVIADO','ENTREGADO','CANCELADO') NOT NULL DEFAULT 'PENDIENTE'",
       );
     }
 
@@ -89,10 +83,10 @@ module.exports = {
         allowNull: true,
         references: {
           model: 'product_variants',
-          key: 'id'
+          key: 'id',
         },
         onUpdate: 'CASCADE',
-        onDelete: 'RESTRICT'
+        onDelete: 'RESTRICT',
       });
     }
 
@@ -101,41 +95,39 @@ module.exports = {
 
     if (
       !indexes.some(
-        (index) => index.name === 'detalles_pedido_pedido_variante_unique'
+        (index) => index.name === 'detalles_pedido_pedido_variante_unique',
       )
     ) {
       detailChanges.push(
-        'ADD UNIQUE INDEX detalles_pedido_pedido_variante_unique (pedido_id, variante_id)'
+        'ADD UNIQUE INDEX detalles_pedido_pedido_variante_unique (pedido_id, variante_id)',
       );
     }
 
     if (
       indexes.some(
-        (index) => index.name === 'detalles_pedido_pedido_producto_unique'
+        (index) => index.name === 'detalles_pedido_pedido_producto_unique',
       )
     ) {
-      detailChanges.push(
-        'DROP INDEX detalles_pedido_pedido_producto_unique'
-      );
+      detailChanges.push('DROP INDEX detalles_pedido_pedido_producto_unique');
     }
 
     const [detailConstraints] = await sql(
-      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='detalles_pedido'"
+      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='detalles_pedido'",
     );
 
     const existingDetailConstraints = new Set(
-      detailConstraints.map((row) => row.CONSTRAINT_NAME)
+      detailConstraints.map((row) => row.CONSTRAINT_NAME),
     );
 
     if (!existingDetailConstraints.has('detail_quantity_positive')) {
       detailChanges.push(
-        'ADD CONSTRAINT detail_quantity_positive CHECK (cantidad>0)'
+        'ADD CONSTRAINT detail_quantity_positive CHECK (cantidad>0)',
       );
     }
 
     if (!existingDetailConstraints.has('detail_price_nonnegative')) {
       detailChanges.push(
-        'ADD CONSTRAINT detail_price_nonnegative CHECK (precio_unitario>=0)'
+        'ADD CONSTRAINT detail_price_nonnegative CHECK (precio_unitario>=0)',
       );
     }
 
@@ -145,7 +137,7 @@ module.exports = {
        FROM products p
        WHERE NOT EXISTS (
          SELECT 1 FROM product_variants v WHERE v.productId=p.id
-       )`
+       )`,
     );
 
     await sql(
@@ -157,36 +149,34 @@ module.exports = {
          HAVING COUNT(*)=1
        ) v ON v.productId=d.producto_id
        SET d.variante_id=v.variantId
-       WHERE d.variante_id IS NULL`
+       WHERE d.variante_id IS NULL`,
     );
 
     await sql(
-      'UPDATE pedidos p SET total=(SELECT COALESCE(SUM(d.cantidad*d.precio_unitario),0) FROM detalles_pedido d WHERE d.pedido_id=p.id)'
+      'UPDATE pedidos p SET total=(SELECT COALESCE(SUM(d.cantidad*d.precio_unitario),0) FROM detalles_pedido d WHERE d.pedido_id=p.id)',
     );
 
     await sql(
-      'UPDATE products p SET stock=(SELECT COALESCE(SUM(v.stock),0) FROM product_variants v WHERE v.productId=p.id)'
+      'UPDATE products p SET stock=(SELECT COALESCE(SUM(v.stock),0) FROM product_variants v WHERE v.productId=p.id)',
     );
 
     if (detailChanges.length) {
-      await sql(
-        `ALTER TABLE detalles_pedido ${detailChanges.join(', ')}`
-      );
+      await sql(`ALTER TABLE detalles_pedido ${detailChanges.join(', ')}`);
     }
 
     const [productConstraints] = await sql(
-      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='products'"
+      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='products'",
     );
 
     const existingProductConstraints = new Set(
-      productConstraints.map((row) => row.CONSTRAINT_NAME)
+      productConstraints.map((row) => row.CONSTRAINT_NAME),
     );
 
     const productChanges = [];
 
     if (!existingProductConstraints.has('product_stock_nonnegative')) {
       productChanges.push(
-        'ADD CONSTRAINT product_stock_nonnegative CHECK (stock>=0)'
+        'ADD CONSTRAINT product_stock_nonnegative CHECK (stock>=0)',
       );
     }
 
@@ -195,30 +185,30 @@ module.exports = {
     }
 
     const [variantConstraints] = await sql(
-      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='product_variants'"
+      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='product_variants'",
     );
 
     if (
       !variantConstraints.some(
-        (row) => row.CONSTRAINT_NAME === 'variant_stock_nonnegative'
+        (row) => row.CONSTRAINT_NAME === 'variant_stock_nonnegative',
       )
     ) {
       await sql(
-        'ALTER TABLE product_variants ADD CONSTRAINT variant_stock_nonnegative CHECK (stock>=0)'
+        'ALTER TABLE product_variants ADD CONSTRAINT variant_stock_nonnegative CHECK (stock>=0)',
       );
     }
 
     const [orderConstraints] = await sql(
-      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='pedidos'"
+      "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='pedidos'",
     );
 
     if (
       !orderConstraints.some(
-        (row) => row.CONSTRAINT_NAME === 'order_total_nonnegative'
+        (row) => row.CONSTRAINT_NAME === 'order_total_nonnegative',
       )
     ) {
       await sql(
-        'ALTER TABLE pedidos ADD CONSTRAINT order_total_nonnegative CHECK (total>=0)'
+        'ALTER TABLE pedidos ADD CONSTRAINT order_total_nonnegative CHECK (total>=0)',
       );
     }
 
@@ -227,25 +217,25 @@ module.exports = {
         seed: {
           type: S.STRING(100),
           primaryKey: true,
-          allowNull: false
+          allowNull: false,
         },
         tableName: {
           type: S.STRING(60),
           primaryKey: true,
-          allowNull: false
+          allowNull: false,
         },
         rowId: {
           type: S.INTEGER,
           primaryKey: true,
-          allowNull: false
-        }
+          allowNull: false,
+        },
       });
     }
 
     await sql(
       `CREATE TRIGGER product_variants_after_insert_sync_stock
        AFTER INSERT ON product_variants FOR EACH ROW
-       UPDATE products SET stock=stock+NEW.stock WHERE id=NEW.productId`
+       UPDATE products SET stock=stock+NEW.stock WHERE id=NEW.productId`,
     );
 
     await sql(
@@ -258,19 +248,19 @@ module.exports = {
            UPDATE products SET stock=stock-OLD.stock WHERE id=OLD.productId;
            UPDATE products SET stock=stock+NEW.stock WHERE id=NEW.productId;
          END IF;
-       END`
+       END`,
     );
 
     await sql(
       `CREATE TRIGGER product_variants_after_delete_sync_stock
        AFTER DELETE ON product_variants FOR EACH ROW
-       UPDATE products SET stock=stock-OLD.stock WHERE id=OLD.productId`
+       UPDATE products SET stock=stock-OLD.stock WHERE id=OLD.productId`,
     );
   },
 
   async down() {
     throw new Error(
-      'La conversión de datos históricos se revierte con otra migración; no eliminar variantes o estados de pedidos'
+      'La conversión de datos históricos se revierte con otra migración; no eliminar variantes o estados de pedidos',
     );
-  }
+  },
 };

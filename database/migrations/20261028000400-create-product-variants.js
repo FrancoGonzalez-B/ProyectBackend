@@ -3,7 +3,12 @@
 module.exports = {
   async up(queryInterface, Sequelize) {
     await queryInterface.createTable('product_variants', {
-      id: { type: Sequelize.INTEGER, autoIncrement: true, primaryKey: true, allowNull: false },
+      id: {
+        type: Sequelize.INTEGER,
+        autoIncrement: true,
+        primaryKey: true,
+        allowNull: false,
+      },
       sku: { type: Sequelize.STRING(80), allowNull: false, unique: true },
       size: { type: Sequelize.STRING(20), allowNull: false },
       color: { type: Sequelize.STRING(40), allowNull: false },

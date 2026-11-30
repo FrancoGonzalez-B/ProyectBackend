@@ -41,9 +41,7 @@
   "paths": {
     "/salud": {
       "get": {
-        "tags": [
-          "Sistema"
-        ],
+        "tags": ["Sistema"],
         "summary": "Estado del servidor",
         "operationId": "salud",
         "responses": {
@@ -128,9 +126,7 @@
     },
     "/openapi.json": {
       "get": {
-        "tags": [
-          "Sistema"
-        ],
+        "tags": ["Sistema"],
         "summary": "Especificación OpenAPI",
         "operationId": "obtenerOpenApi",
         "responses": {
@@ -209,9 +205,7 @@
     },
     "/api-docs": {
       "get": {
-        "tags": [
-          "Sistema"
-        ],
+        "tags": ["Sistema"],
         "summary": "Documentación de API",
         "operationId": "documentacion",
         "responses": {
@@ -230,9 +224,7 @@
     },
     "/auth/registro": {
       "post": {
-        "tags": [
-          "Autenticación"
-        ],
+        "tags": ["Autenticación"],
         "summary": "Registrar customer",
         "operationId": "registrarUsuario",
         "description": "Fuerza rol customer. Almacena contraseña como hash scrypt. No devuelve passwordHash.",
@@ -332,9 +324,7 @@
     },
     "/auth/login": {
       "post": {
-        "tags": [
-          "Autenticación"
-        ],
+        "tags": ["Autenticación"],
         "summary": "Iniciar sesión",
         "operationId": "iniciarSesion",
         "description": "Token firmado temporal de una hora. Authorization: Bearer <token>.",
@@ -444,9 +434,7 @@
     },
     "/categorias": {
       "get": {
-        "tags": [
-          "Categorías"
-        ],
+        "tags": ["Categorías"],
         "summary": "Listar categorias",
         "operationId": "listarCategoria",
         "responses": {
@@ -526,9 +514,7 @@
         }
       },
       "post": {
-        "tags": [
-          "Categorías"
-        ],
+        "tags": ["Categorías"],
         "summary": "Crear Categoria (admin)",
         "operationId": "crearCategoria",
         "security": [
@@ -642,9 +628,7 @@
     },
     "/categorias/{id}": {
       "get": {
-        "tags": [
-          "Categorías"
-        ],
+        "tags": ["Categorías"],
         "summary": "Obtener Categoria",
         "operationId": "obtenerCategoria",
         "responses": {
@@ -721,9 +705,7 @@
         }
       },
       "put": {
-        "tags": [
-          "Categorías"
-        ],
+        "tags": ["Categorías"],
         "summary": "Actualizar Categoria (admin)",
         "operationId": "actualizarCategoria",
         "security": [
@@ -835,9 +817,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Categorías"
-        ],
+        "tags": ["Categorías"],
         "summary": "Eliminar Categoria sin referencias (admin)",
         "operationId": "eliminarCategoria",
         "security": [
@@ -946,9 +926,7 @@
     },
     "/productos": {
       "get": {
-        "tags": [
-          "Productos"
-        ],
+        "tags": ["Productos"],
         "summary": "Listar productos",
         "operationId": "listarProducto",
         "responses": {
@@ -1037,11 +1015,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "DISPONIBLE",
-                "AGOTADO",
-                "DESCONTINUADO"
-              ]
+              "enum": ["DISPONIBLE", "AGOTADO", "DESCONTINUADO"]
             }
           },
           {
@@ -1057,14 +1031,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "id",
-                "nombre",
-                "name",
-                "precio",
-                "price",
-                "stock"
-              ],
+              "enum": ["id", "nombre", "name", "precio", "price", "stock"],
               "default": "id"
             }
           },
@@ -1099,9 +1066,7 @@
         ]
       },
       "post": {
-        "tags": [
-          "Productos"
-        ],
+        "tags": ["Productos"],
         "summary": "Crear Producto (admin)",
         "operationId": "crearProducto",
         "description": "Crea una variante estándar con el stock inicial. El stock total deriva de variantes.",
@@ -1216,9 +1181,7 @@
     },
     "/productos/{id}": {
       "get": {
-        "tags": [
-          "Productos"
-        ],
+        "tags": ["Productos"],
         "summary": "Obtener Producto",
         "operationId": "obtenerProducto",
         "responses": {
@@ -1295,9 +1258,7 @@
         }
       },
       "put": {
-        "tags": [
-          "Productos"
-        ],
+        "tags": ["Productos"],
         "summary": "Actualizar Producto (admin)",
         "operationId": "actualizarProducto",
         "description": "Con una variante ajusta su stock. Con varias, cambiar el total devuelve 409: editar variantes individualmente.",
@@ -1410,9 +1371,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Productos"
-        ],
+        "tags": ["Productos"],
         "summary": "Eliminar Producto sin referencias (admin)",
         "operationId": "eliminarProducto",
         "security": [
@@ -1521,9 +1480,7 @@
     },
     "/clientes": {
       "get": {
-        "tags": [
-          "Clientes"
-        ],
+        "tags": ["Clientes"],
         "summary": "Listar clientes (admin)",
         "operationId": "listarCliente",
         "security": [
@@ -1628,9 +1585,7 @@
         }
       },
       "post": {
-        "tags": [
-          "Clientes"
-        ],
+        "tags": ["Clientes"],
         "summary": "Crear Cliente (admin)",
         "operationId": "crearCliente",
         "description": "Cliente administrativo; para crear cuenta con contraseña usar /auth/registro.",
@@ -1745,9 +1700,7 @@
     },
     "/clientes/{id}": {
       "get": {
-        "tags": [
-          "Clientes"
-        ],
+        "tags": ["Clientes"],
         "summary": "Obtener Cliente (admin)",
         "operationId": "obtenerCliente",
         "security": [
@@ -1849,9 +1802,7 @@
         }
       },
       "put": {
-        "tags": [
-          "Clientes"
-        ],
+        "tags": ["Clientes"],
         "summary": "Actualizar Cliente (admin)",
         "operationId": "actualizarCliente",
         "security": [
@@ -1963,9 +1914,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Clientes"
-        ],
+        "tags": ["Clientes"],
         "summary": "Eliminar Cliente sin referencias (admin)",
         "operationId": "eliminarCliente",
         "security": [
@@ -2074,9 +2023,7 @@
     },
     "/productos/{id}/variantes": {
       "get": {
-        "tags": [
-          "Variantes"
-        ],
+        "tags": ["Variantes"],
         "summary": "Listar variantes",
         "operationId": "listarVariantes",
         "responses": {
@@ -2156,9 +2103,7 @@
         }
       },
       "post": {
-        "tags": [
-          "Variantes"
-        ],
+        "tags": ["Variantes"],
         "summary": "Crear variante (admin)",
         "operationId": "crearVariante",
         "security": [
@@ -2284,9 +2229,7 @@
     },
     "/productos/{id}/variantes/{varianteId}": {
       "put": {
-        "tags": [
-          "Variantes"
-        ],
+        "tags": ["Variantes"],
         "summary": "Actualizar variante (admin)",
         "operationId": "actualizarVariante",
         "security": [
@@ -2398,9 +2341,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Variantes"
-        ],
+        "tags": ["Variantes"],
         "summary": "Eliminar variante sin referencias (admin)",
         "operationId": "eliminarVariante",
         "security": [
@@ -2519,9 +2460,7 @@
     },
     "/pedidos": {
       "get": {
-        "tags": [
-          "Pedidos"
-        ],
+        "tags": ["Pedidos"],
         "summary": "Listar pedidos autorizados",
         "operationId": "listarPedidos",
         "description": "Customer sólo ve pedidos propios. Admin puede consultar todos.",
@@ -2644,9 +2583,7 @@
         ]
       },
       "post": {
-        "tags": [
-          "Pedidos"
-        ],
+        "tags": ["Pedidos"],
         "summary": "Crear pedido atómicamente",
         "operationId": "crearPedido",
         "description": "Los precios se obtienen de la base. Customer sólo compra con su propio clienteId. Pedido, detalles y descuento de variantes se guardan en una única transacción.",
@@ -2761,9 +2698,7 @@
     },
     "/pedidos/{id}": {
       "get": {
-        "tags": [
-          "Pedidos"
-        ],
+        "tags": ["Pedidos"],
         "summary": "Obtener pedido propio o como admin",
         "operationId": "obtenerPedido",
         "security": [
@@ -2879,9 +2814,7 @@
     },
     "/pedidos/{id}/estado": {
       "patch": {
-        "tags": [
-          "Pedidos"
-        ],
+        "tags": ["Pedidos"],
         "summary": "Avanzar estado (admin)",
         "operationId": "cambiarEstadoPedido",
         "description": "PENDIENTE→CONFIRMADO→ENVIADO→ENTREGADO. Cancelar mediante el endpoint específico.",
@@ -3008,9 +2941,7 @@
     },
     "/pedidos/{id}/cancelar": {
       "post": {
-        "tags": [
-          "Pedidos"
-        ],
+        "tags": ["Pedidos"],
         "summary": "Cancelar pedido pendiente propio o como admin",
         "operationId": "cancelarPedido",
         "description": "Repone cada variante una sola vez dentro de la misma transacción. Repetir, incluso concurrentemente, devuelve 409 sin duplicar stock.",
@@ -3127,9 +3058,7 @@
     },
     "/admin/tablas": {
       "post": {
-        "tags": [
-          "Administración de tablas"
-        ],
+        "tags": ["Administración de tablas"],
         "operationId": "crearTablaPersonalizada",
         "summary": "Crear una tabla nueva en MySQL",
         "description": "Crea la estructura y registra la definición. Se añaden id, createdAt y updatedAt automáticamente. El nombre físico comienza por personalizada_. Un nombre ya usado se rechaza y no se sobrescribe. Esta operación no crea registros ni un CRUD genérico para la tabla.",
@@ -3223,9 +3152,7 @@
         }
       },
       "get": {
-        "tags": [
-          "Administración de tablas"
-        ],
+        "tags": ["Administración de tablas"],
         "operationId": "listarTablasPersonalizadas",
         "summary": "Consultar tablas creadas y sus definiciones",
         "security": [
@@ -3272,9 +3199,7 @@
     },
     "/admin/tablas/{nombre}/migracion": {
       "get": {
-        "tags": [
-          "Administración de tablas"
-        ],
+        "tags": ["Administración de tablas"],
         "operationId": "exportarMigracionTabla",
         "summary": "Exportar la definición como migración JavaScript",
         "description": "Guardar contenido en database/migrations con el nombre indicado en archivo y versionarlo en Git. La migración admite una tabla ya creada con la misma estructura; no borra tablas ni registros.",
@@ -3301,10 +3226,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": [
-                    "archivo",
-                    "contenido"
-                  ],
+                  "required": ["archivo", "contenido"],
                   "properties": {
                     "archivo": {
                       "type": "string"
@@ -3390,26 +3312,14 @@
                 }
               }
             },
-            "required": [
-              "code",
-              "message",
-              "details"
-            ]
+            "required": ["code", "message", "details"]
           }
         },
-        "required": [
-          "error"
-        ]
+        "required": ["error"]
       },
       "EstadoPedido": {
         "type": "string",
-        "enum": [
-          "PENDIENTE",
-          "CONFIRMADO",
-          "ENVIADO",
-          "ENTREGADO",
-          "CANCELADO"
-        ]
+        "enum": ["PENDIENTE", "CONFIRMADO", "ENVIADO", "ENTREGADO", "CANCELADO"]
       },
       "CategoriaEntrada": {
         "type": "object",
@@ -3428,9 +3338,7 @@
             "default": true
           }
         },
-        "required": [
-          "nombre"
-        ]
+        "required": ["nombre"]
       },
       "ProductoEntrada": {
         "type": "object",
@@ -3465,11 +3373,7 @@
           },
           "estado": {
             "type": "string",
-            "enum": [
-              "DISPONIBLE",
-              "AGOTADO",
-              "DESCONTINUADO"
-            ]
+            "enum": ["DISPONIBLE", "AGOTADO", "DESCONTINUADO"]
           }
         },
         "required": [
@@ -3513,12 +3417,7 @@
             "description": "Si se omite o es nulo, utiliza el precio del producto"
           }
         },
-        "required": [
-          "sku",
-          "talla",
-          "color",
-          "stock"
-        ]
+        "required": ["sku", "talla", "color", "stock"]
       },
       "ClienteEntrada": {
         "type": "object",
@@ -3543,12 +3442,7 @@
             "maxLength": 500
           }
         },
-        "required": [
-          "nombre",
-          "email",
-          "telefono",
-          "direccion"
-        ]
+        "required": ["nombre", "email", "telefono", "direccion"]
       },
       "Login": {
         "type": "object",
@@ -3564,10 +3458,7 @@
             "maxLength": 256
           }
         },
-        "required": [
-          "email",
-          "password"
-        ]
+        "required": ["email", "password"]
       },
       "UsuarioSeguro": {
         "type": "object",
@@ -3585,10 +3476,7 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "customer",
-              "admin"
-            ]
+            "enum": ["customer", "admin"]
           }
         }
       },
@@ -3600,9 +3488,7 @@
           },
           "tipo": {
             "type": "string",
-            "enum": [
-              "Bearer"
-            ]
+            "enum": ["Bearer"]
           },
           "expiraEn": {
             "type": "integer",
@@ -3613,12 +3499,7 @@
             "$ref": "#/components/schemas/UsuarioSeguro"
           }
         },
-        "required": [
-          "token",
-          "tipo",
-          "expiraEn",
-          "usuario"
-        ]
+        "required": ["token", "tipo", "expiraEn", "usuario"]
       },
       "DetalleEntrada": {
         "type": "object",
@@ -3638,10 +3519,7 @@
             "maximum": 1000
           }
         },
-        "required": [
-          "productoId",
-          "cantidad"
-        ]
+        "required": ["productoId", "cantidad"]
       },
       "DetallePedido": {
         "type": "object",
@@ -3696,10 +3574,7 @@
             "maxItems": 50
           }
         },
-        "required": [
-          "clienteId",
-          "detalles"
-        ]
+        "required": ["clienteId", "detalles"]
       },
       "Pedido": {
         "type": "object",
@@ -3741,16 +3616,10 @@
         "properties": {
           "estado": {
             "type": "string",
-            "enum": [
-              "CONFIRMADO",
-              "ENVIADO",
-              "ENTREGADO"
-            ]
+            "enum": ["CONFIRMADO", "ENVIADO", "ENTREGADO"]
           }
         },
-        "required": [
-          "estado"
-        ]
+        "required": ["estado"]
       },
       "Registro": {
         "type": "object",
@@ -3781,13 +3650,7 @@
             "maxLength": 256
           }
         },
-        "required": [
-          "nombre",
-          "email",
-          "telefono",
-          "direccion",
-          "password"
-        ]
+        "required": ["nombre", "email", "telefono", "direccion", "password"]
       },
       "Categoria": {
         "type": "object",
@@ -3885,11 +3748,7 @@
           },
           "estado": {
             "type": "string",
-            "enum": [
-              "DISPONIBLE",
-              "AGOTADO",
-              "DESCONTINUADO"
-            ]
+            "enum": ["DISPONIBLE", "AGOTADO", "DESCONTINUADO"]
           },
           "variantes": {
             "type": "array",
@@ -3954,21 +3813,12 @@
             "minimum": 0
           }
         },
-        "required": [
-          "items",
-          "total",
-          "pagina",
-          "limite",
-          "totalPaginas"
-        ]
+        "required": ["items", "total", "pagina", "limite", "totalPaginas"]
       },
       "NuevaTabla": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "nombre",
-          "columnas"
-        ],
+        "required": ["nombre", "columnas"],
         "properties": {
           "nombre": {
             "type": "string",
@@ -3982,10 +3832,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "nombre",
-                "tipo"
-              ],
+              "required": ["nombre", "tipo"],
               "properties": {
                 "nombre": {
                   "type": "string",
@@ -3993,13 +3840,7 @@
                 },
                 "tipo": {
                   "type": "string",
-                  "enum": [
-                    "texto",
-                    "entero",
-                    "decimal",
-                    "booleano",
-                    "fecha"
-                  ]
+                  "enum": ["texto", "entero", "decimal", "booleano", "fecha"]
                 },
                 "longitud": {
                   "type": "integer",
@@ -4050,11 +3891,7 @@
           },
           "estado": {
             "type": "string",
-            "enum": [
-              "pendiente",
-              "creada",
-              "error"
-            ]
+            "enum": ["pendiente", "creada", "error"]
           },
           "error": {
             "type": "string",

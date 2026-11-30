@@ -1,21 +1,13 @@
-const {
-  createHash,
-  randomBytes,
-  randomUUID,
-} = require('node:crypto');
+const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 
 const DEFAULT_TTL = Number(process.env.JWT_ACCESS_TTL) || 900;
 const DEFAULT_ACCESS_TTL = DEFAULT_TTL;
-const DEFAULT_REFRESH_TTL =
-  Number(process.env.JWT_REFRESH_TTL) || 604800;
+const DEFAULT_REFRESH_TTL = Number(process.env.JWT_REFRESH_TTL) || 604800;
 const DEFAULT_RESET_TTL = 900;
 
 function validarSecreto(secret, nombre) {
-  if (
-    typeof secret !== 'string' ||
-    Buffer.byteLength(secret, 'utf8') < 32
-  ) {
+  if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error(
       `Configura ${nombre} con un secreto aleatorio de al menos 32 bytes`,
     );

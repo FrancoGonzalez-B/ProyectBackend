@@ -17,7 +17,7 @@ module.exports = {
     `);
 
     await sql.query(
-      "UPDATE products SET sku = CONCAT('SKU-', id) WHERE sku IS NULL"
+      "UPDATE products SET sku = CONCAT('SKU-', id) WHERE sku IS NULL",
     );
 
     await sql.query(`
@@ -36,7 +36,12 @@ module.exports = {
     `);
 
     await queryInterface.createTable('pedidos', {
-      id: { type: Sequelize.INTEGER, autoIncrement: true, primaryKey: true, allowNull: false },
+      id: {
+        type: Sequelize.INTEGER,
+        autoIncrement: true,
+        primaryKey: true,
+        allowNull: false,
+      },
       cliente_id: {
         type: Sequelize.INTEGER,
         allowNull: false,
@@ -46,18 +51,37 @@ module.exports = {
       },
       direccion_envio: { type: Sequelize.STRING(500), allowNull: false },
       estado: {
-        type: Sequelize.ENUM('PENDIENTE', 'CONFIRMADO', 'ENVIADO', 'ENTREGADO', 'CANCELADO'),
+        type: Sequelize.ENUM(
+          'PENDIENTE',
+          'CONFIRMADO',
+          'ENVIADO',
+          'ENTREGADO',
+          'CANCELADO',
+        ),
         allowNull: false,
         defaultValue: 'PENDIENTE',
       },
-      fecha: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP') },
-      total: { type: Sequelize.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
+      fecha: {
+        type: Sequelize.DATE,
+        allowNull: false,
+        defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
+      },
+      total: {
+        type: Sequelize.DECIMAL(10, 2),
+        allowNull: false,
+        defaultValue: 0,
+      },
       createdAt: { type: Sequelize.DATE, allowNull: false },
       updatedAt: { type: Sequelize.DATE, allowNull: false },
     });
 
     await queryInterface.createTable('detalles_pedido', {
-      id: { type: Sequelize.INTEGER, autoIncrement: true, primaryKey: true, allowNull: false },
+      id: {
+        type: Sequelize.INTEGER,
+        autoIncrement: true,
+        primaryKey: true,
+        allowNull: false,
+      },
       pedido_id: {
         type: Sequelize.INTEGER,
         allowNull: false,

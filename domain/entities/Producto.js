@@ -1,5 +1,14 @@
 class Producto {
-  constructor({ id, nombre, precio, stock, sku, categoriaId, descripcion, estado } = {}) {
+  constructor({
+    id,
+    nombre,
+    precio,
+    stock,
+    sku,
+    categoriaId,
+    descripcion,
+    estado,
+  } = {}) {
     this.id = id || null;
     this.nombre = nombre;
     this.precio = precio;

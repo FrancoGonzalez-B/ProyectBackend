@@ -16,7 +16,11 @@ test('Swagger UI serves its local assets and loads this server specification', a
     assert.match(html, /swagger-ui-bundle\.js/);
     assert.match(html, /id="swagger-ui"/);
 
-    for (const asset of ['swagger-ui-bundle.js', 'swagger-ui.css', 'swagger-ui-init.js']) {
+    for (const asset of [
+      'swagger-ui-bundle.js',
+      'swagger-ui.css',
+      'swagger-ui-init.js',
+    ]) {
       const resource = await fetch(`${base}/api-docs/${asset}`);
       assert.equal(resource.status, 200, asset);
       const body = await resource.text();
@@ -30,7 +34,7 @@ test('Swagger UI serves its local assets and loads this server specification', a
     assert.ok(spec.paths['/auth/login']);
   } finally {
     await new Promise((resolve, reject) => {
-      server.close((error) => error ? reject(error) : resolve());
+      server.close((error) => (error ? reject(error) : resolve()));
     });
   }
 });
@@ -43,12 +47,14 @@ test('health endpoint responds without opening a database connection', async () 
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { estado: 'ok' });
 
-    const invalidId = await fetch(`http://127.0.0.1:${address.port}/productos/abc`);
+    const invalidId = await fetch(
+      `http://127.0.0.1:${address.port}/productos/abc`,
+    );
     assert.equal(invalidId.status, 400);
     assert.equal((await invalidId.json()).error.code, 'VALIDATION_ERROR');
   } finally {
     await new Promise((resolve, reject) => {
-      server.close((error) => error ? reject(error) : resolve());
+      server.close((error) => (error ? reject(error) : resolve()));
     });
   }
 });

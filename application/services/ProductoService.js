@@ -150,7 +150,7 @@ class ProductoService {
   }
 
   async eliminar(id) {
-    const producto = await this.obtener(id);
+    await this.obtener(id);
     const usadoEnPedidos = await this.pedidoRepository.existeConProducto(id);
     if (usadoEnPedidos) {
       throw new ConflictoDeEstado(

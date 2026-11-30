@@ -28,8 +28,7 @@ test('password recovery sends a one-time link and gives both emails the same HTT
   const database = createTransactionManager();
   const router = crearRouterAuth({
     usuarios: {
-      findOne: async ({ where }) =>
-        where.email === user.email ? user : null,
+      findOne: async ({ where }) => (where.email === user.email ? user : null),
     },
     resetTokens: {
       update: async () => [1],
@@ -72,7 +71,10 @@ test('password recovery sends a one-time link and gives both emails the same HTT
     assert.equal(deliveries[0].to, user.email);
     assert.equal(records.length, 1);
     assert.equal(records[0].tokenHash, hashToken(deliveries[0].token));
-    assert.equal(Object.values(records[0]).includes(deliveries[0].token), false);
+    assert.equal(
+      Object.values(records[0]).includes(deliveries[0].token),
+      false,
+    );
   } finally {
     await new Promise((resolve) => server.close(resolve));
     if (originalEnv.NODE_ENV === undefined) delete process.env.NODE_ENV;
@@ -99,7 +101,9 @@ test('production never exposes a reset token even when the opt-in flag is true',
   app.use(
     '/auth',
     crearRouterAuth({
-      usuarios: { findOne: async () => ({ id: 22, email: 'user@example.test' }) },
+      usuarios: {
+        findOne: async () => ({ id: 22, email: 'user@example.test' }),
+      },
       resetTokens: {
         update: async () => [1],
         create: async () => {},
@@ -160,7 +164,9 @@ test('password recovery delivery errors never log the token, password, or email'
   app.use(
     '/auth',
     crearRouterAuth({
-      usuarios: { findOne: async () => ({ id: 23, email: 'private@example.test' }) },
+      usuarios: {
+        findOne: async () => ({ id: 23, email: 'private@example.test' }),
+      },
       resetTokens: {
         update: async () => [1],
         create: async () => {},
@@ -239,9 +245,11 @@ test('database failures keep password recovery responses generic without logging
     secret: SECRET,
     resetSecret: SECRET,
   });
-  const handler = router.stack.find(
-    (layer) => layer.route?.path === '/recuperar' && layer.route.methods.post,
-  ).route.stack.at(-1).handle;
+  const handler = router.stack
+    .find(
+      (layer) => layer.route?.path === '/recuperar' && layer.route.methods.post,
+    )
+    .route.stack.at(-1).handle;
   const invoke = async (email) => {
     const response = {
       statusCode: 200,

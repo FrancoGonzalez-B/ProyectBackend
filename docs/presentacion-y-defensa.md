@@ -14,18 +14,18 @@ Este guion cubre la secuencia exigida por la pauta en diez minutos. Preparar una
 
 ## Secuencia sugerida
 
-| Diapositiva | Tiempo | Contenido y evidencia |
-| --- | ---: | --- |
-| 1. Problema y usuarios | 1:00 | Quienes administran una tienda necesitan mantener catálogo, tallas y stock coordinados; clientes necesitan consultar productos y hacer seguimiento de pedidos. |
-| 2. Alcance y aceptación | 0:45 | La API registra catálogo, inventario, clientes y pedidos; excluye frontend, pasarela de pago y logística real. Aceptación: CRUD, reglas de inventario, consulta filtrada, autenticación y datos persistentes. |
-| 3. Modelo de dominio | 1:00 | Presentar categorías, productos, variantes, clientes, pedidos y detalles; explicar las relaciones 1:N del diagrama de datos. |
-| 4. Reglas de negocio | 1:00 | Stock por variante; total calculado por el servidor; transición de estados; cancelación que repone una sola vez; pedido dentro de una transacción. |
-| 5. Contrato REST y OpenAPI | 0:45 | Mostrar Swagger y recorrer rutas de catálogo, autenticación y pedidos; distinguir DTO de entrada de la respuesta. |
-| 6. Arquitectura y recorrido | 1:15 | Seguir `POST /pedidos`: ruta/DTO → controlador → servicio → repositorio Sequelize → MySQL, con respuesta por la misma cadena. |
-| 7. Migraciones y datos | 0:45 | Mostrar `.env.example`, migraciones y seeders. La base local usa un nombre de pruebas aislado. |
-| 8. Demostración HTTP | 1:30 | Mostrar salud, consulta filtrada/ordenada/paginada, creación CRUD y una respuesta de error. |
-| 9. Pruebas y persistencia | 1:00 | Ejecutar `npm test`, `npm run test:integration` y `npm run db:verify`; repetir una lectura después de reiniciar la API. |
-| 10. Decisiones y mejoras | 1:00 | Justificar inventario por variante y transacciones. Limitación: no hay pago real; mejoras: integración de pago y despacho. |
+| Diapositiva                 | Tiempo | Contenido y evidencia                                                                                                                                                                                         |
+| --------------------------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Problema y usuarios      |   1:00 | Quienes administran una tienda necesitan mantener catálogo, tallas y stock coordinados; clientes necesitan consultar productos y hacer seguimiento de pedidos.                                                |
+| 2. Alcance y aceptación     |   0:45 | La API registra catálogo, inventario, clientes y pedidos; excluye frontend, pasarela de pago y logística real. Aceptación: CRUD, reglas de inventario, consulta filtrada, autenticación y datos persistentes. |
+| 3. Modelo de dominio        |   1:00 | Presentar categorías, productos, variantes, clientes, pedidos y detalles; explicar las relaciones 1:N del diagrama de datos.                                                                                  |
+| 4. Reglas de negocio        |   1:00 | Stock por variante; total calculado por el servidor; transición de estados; cancelación que repone una sola vez; pedido dentro de una transacción.                                                            |
+| 5. Contrato REST y OpenAPI  |   0:45 | Mostrar Swagger y recorrer rutas de catálogo, autenticación y pedidos; distinguir DTO de entrada de la respuesta.                                                                                             |
+| 6. Arquitectura y recorrido |   1:15 | Seguir `POST /pedidos`: ruta/DTO → controlador → servicio → repositorio Sequelize → MySQL, con respuesta por la misma cadena.                                                                                 |
+| 7. Migraciones y datos      |   0:45 | Mostrar `.env.example`, migraciones y seeders. La base local usa un nombre de pruebas aislado.                                                                                                                |
+| 8. Demostración HTTP        |   1:30 | Mostrar salud, consulta filtrada/ordenada/paginada, creación CRUD y una respuesta de error.                                                                                                                   |
+| 9. Pruebas y persistencia   |   1:00 | Ejecutar `npm test`, `npm run test:integration` y `npm run db:verify`; repetir una lectura después de reiniciar la API.                                                                                       |
+| 10. Decisiones y mejoras    |   1:00 | Justificar inventario por variante y transacciones. Limitación: no hay pago real; mejoras: integración de pago y despacho.                                                                                    |
 
 El tiempo total sugerido es diez minutos. Las diapositivas deben conservar texto legible, contraste suficiente y no comunicar resultados únicamente mediante color.
 
@@ -33,11 +33,11 @@ El tiempo total sugerido es diez minutos. Las diapositivas deben conservar texto
 
 El grupo informado tiene cuatro integrantes; coordinación y documentación/integración se combinan. Completar las ramas y los pull requests reales de cada integrante antes de presentar.
 
-| Integrante | Responsabilidad principal | Rama / pull request |
-| --- | --- | --- |
-| Benjamin Aedo | Coordinación y seguimiento; documentación e integración | Completar |
-| Franco Gonzales | Dominio y datos | Completar |
-| Lucas Martinez | API y lógica de negocio | Completar |
-| Francisco Martinez | Calidad y pruebas | Completar |
+| Integrante         | Responsabilidad principal                               | Rama / pull request |
+| ------------------ | ------------------------------------------------------- | ------------------- |
+| Benjamin Aedo      | Coordinación y seguimiento; documentación e integración | Completar           |
+| Franco Gonzales    | Dominio y datos                                         | Completar           |
+| Lucas Martinez     | API y lógica de negocio                                 | Completar           |
+| Francisco Martinez | Calidad y pruebas                                       | Completar           |
 
 Cada integrante debe poder explicar el recorrido entre capas, el modelo, la persistencia, las migraciones y las pruebas; la persona sorteada presenta la exposición completa.

@@ -285,206 +285,180 @@ async function main() {
         401,
       );
     });
-    await check('Refresh: rotación, reutilización y revocación de familia', async () => {
-      const login = await http(
-        'POST',
-        '/auth/login',
-        { email: 'uno@example.test', password },
-        null,
-        200,
-      );
-      const originalCookie = refreshCookie(login);
+    await check(
+      'Refresh: rotación, reutilización y revocación de familia',
+      async () => {
+        const login = await http(
+          'POST',
+          '/auth/login',
+          { email: 'uno@example.test', password },
+          null,
+          200,
+        );
+        const originalCookie = refreshCookie(login);
 
-      const firstRefresh = await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        200,
-        originalCookie,
-      );
-      const rotatedCookie = refreshCookie(firstRefresh);
-      assert.notEqual(rotatedCookie, originalCookie);
-      assert.ok(firstRefresh.data.token);
+        const firstRefresh = await http(
+          'POST',
+          '/auth/refresh',
+          undefined,
+          null,
+          200,
+          originalCookie,
+        );
+        const rotatedCookie = refreshCookie(firstRefresh);
+        assert.notEqual(rotatedCookie, originalCookie);
+        assert.ok(firstRefresh.data.token);
 
-      const secondRefresh = await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        200,
-        rotatedCookie,
-      );
-      const latestCookie = refreshCookie(secondRefresh);
-      assert.notEqual(latestCookie, rotatedCookie);
+        const secondRefresh = await http(
+          'POST',
+          '/auth/refresh',
+          undefined,
+          null,
+          200,
+          rotatedCookie,
+        );
+        const latestCookie = refreshCookie(secondRefresh);
+        assert.notEqual(latestCookie, rotatedCookie);
 
-      await http(
-        'POST',
-        '/auth/logout',
-        undefined,
-        null,
-        204,
-        latestCookie,
-      );
-      await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        401,
-        latestCookie,
-      );
+        await http('POST', '/auth/logout', undefined, null, 204, latestCookie);
+        await http('POST', '/auth/refresh', undefined, null, 401, latestCookie);
 
-      const replayLogin = await http(
-        'POST',
-        '/auth/login',
-        { email: 'uno@example.test', password },
-        null,
-        200,
-      );
-      const replayOriginal = refreshCookie(replayLogin);
-      const replayRotation = await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        200,
-        replayOriginal,
-      );
-      const replayReplacement = refreshCookie(replayRotation);
+        const replayLogin = await http(
+          'POST',
+          '/auth/login',
+          { email: 'uno@example.test', password },
+          null,
+          200,
+        );
+        const replayOriginal = refreshCookie(replayLogin);
+        const replayRotation = await http(
+          'POST',
+          '/auth/refresh',
+          undefined,
+          null,
+          200,
+          replayOriginal,
+        );
+        const replayReplacement = refreshCookie(replayRotation);
 
-      await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        401,
-        replayOriginal,
-      );
-      await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        401,
-        replayReplacement,
-      );
-    });
+        await http(
+          'POST',
+          '/auth/refresh',
+          undefined,
+          null,
+          401,
+          replayOriginal,
+        );
+        await http(
+          'POST',
+          '/auth/refresh',
+          undefined,
+          null,
+          401,
+          replayReplacement,
+        );
+      },
+    );
 
-    await check('Recuperación: token de un uso e invalidación de sesiones', async () => {
-      const previousLogin = await http(
-        'POST',
-        '/auth/login',
-        { email: 'uno@example.test', password },
-        null,
-        200,
-      );
-      const previousCookie = refreshCookie(previousLogin);
+    await check(
+      'Recuperación: token de un uso e invalidación de sesiones',
+      async () => {
+        const previousLogin = await http(
+          'POST',
+          '/auth/login',
+          { email: 'uno@example.test', password },
+          null,
+          200,
+        );
+        const previousCookie = refreshCookie(previousLogin);
 
-      const recovery = await http(
-        'POST',
-        '/auth/recuperar',
-        { email: 'uno@example.test' },
-        null,
-        200,
-      );
-      const unknownRecovery = await http(
-        'POST',
-        '/auth/recuperar',
-        { email: 'inexistente@example.test' },
-        null,
-        200,
-      );
+        const recovery = await http(
+          'POST',
+          '/auth/recuperar',
+          { email: 'uno@example.test' },
+          null,
+          200,
+        );
+        const unknownRecovery = await http(
+          'POST',
+          '/auth/recuperar',
+          { email: 'inexistente@example.test' },
+          null,
+          200,
+        );
 
-      assert.equal(
-        recovery.data.mensaje,
-        unknownRecovery.data.mensaje,
-      );
-      assert.equal(typeof recovery.data.resetToken, 'string');
-      assert.ok(recovery.data.resetToken.length > 20);
+        assert.equal(recovery.data.mensaje, unknownRecovery.data.mensaje);
+        assert.equal(typeof recovery.data.resetToken, 'string');
+        assert.ok(recovery.data.resetToken.length > 20);
 
-      const resetToken = recovery.data.resetToken;
-      const newPassword = 'Nueva-segura-2026!';
-      const resetRecord = await db.PasswordResetToken.findOne({
-        where: { userId: uid },
-        order: [['createdAt', 'DESC']],
-      });
-      assert.ok(resetRecord);
-      assert.equal(resetRecord.usedAt, null);
+        const resetToken = recovery.data.resetToken;
+        const newPassword = 'Nueva-segura-2026!';
+        const resetRecord = await db.PasswordResetToken.findOne({
+          where: { userId: uid },
+          order: [['createdAt', 'DESC']],
+        });
+        assert.ok(resetRecord);
+        assert.equal(resetRecord.usedAt, null);
 
-      const reset = await http(
-        'POST',
-        '/auth/restablecer',
-        { token: resetToken, password: newPassword },
-        null,
-        200,
-      );
-      assert.match(reset.data.mensaje, /restablecida correctamente/i);
+        const reset = await http(
+          'POST',
+          '/auth/restablecer',
+          { token: resetToken, password: newPassword },
+          null,
+          200,
+        );
+        assert.match(reset.data.mensaje, /restablecida correctamente/i);
 
-      await resetRecord.reload();
-      assert.ok(resetRecord.usedAt);
-      assert.equal(
-        (await db.Usuario.findByPk(uid)).tokenVersion,
-        1,
-      );
+        await resetRecord.reload();
+        assert.ok(resetRecord.usedAt);
+        assert.equal((await db.Usuario.findByPk(uid)).tokenVersion, 1);
 
-      await http(
-        'POST',
-        '/auth/restablecer',
-        { token: resetToken, password: 'Otra-segura-2026!' },
-        null,
-        409,
-      );
-      await http(
-        'GET',
-        '/auth/perfil',
-        undefined,
-        user,
-        401,
-      );
-      await http(
-        'POST',
-        '/auth/refresh',
-        undefined,
-        null,
-        401,
-        previousCookie,
-      );
-      await http(
-        'POST',
-        '/auth/login',
-        { email: 'uno@example.test', password },
-        null,
-        401,
-      );
+        await http(
+          'POST',
+          '/auth/restablecer',
+          { token: resetToken, password: 'Otra-segura-2026!' },
+          null,
+          409,
+        );
+        await http('GET', '/auth/perfil', undefined, user, 401);
+        await http(
+          'POST',
+          '/auth/refresh',
+          undefined,
+          null,
+          401,
+          previousCookie,
+        );
+        await http(
+          'POST',
+          '/auth/login',
+          { email: 'uno@example.test', password },
+          null,
+          401,
+        );
 
-      const newLogin = await http(
-        'POST',
-        '/auth/login',
-        { email: 'uno@example.test', password: newPassword },
-        null,
-        200,
-      );
-      assert.ok(newLogin.data.token);
-      await http(
-        'GET',
-        '/auth/perfil',
-        undefined,
-        newLogin.data.token,
-        200,
-      );
+        const newLogin = await http(
+          'POST',
+          '/auth/login',
+          { email: 'uno@example.test', password: newPassword },
+          null,
+          200,
+        );
+        assert.ok(newLogin.data.token);
+        await http('GET', '/auth/perfil', undefined, newLogin.data.token, 200);
 
-      user = newLogin.data.token;
+        user = newLogin.data.token;
 
-      const adminLogin = await http(
-        'POST',
-        '/auth/login',
-        { email: 'admin@example.test', password },
-        null,
-        200,
-      );
-      admin = adminLogin.data.token;
-    });
+        const adminLogin = await http(
+          'POST',
+          '/auth/login',
+          { email: 'admin@example.test', password },
+          null,
+          200,
+        );
+        admin = adminLogin.data.token;
+      },
+    );
 
     await check('Protección401/403', async () => {
       await http('GET', '/clientes', undefined, null, 401);

@@ -6,15 +6,13 @@ class PedidosController {
   async crear(req, res, next) {
     try {
       if (req.usuario.role !== 'admin' && req.body.clienteId !== req.usuario.id)
-        return res
-          .status(403)
-          .json({
-            error: {
-              code: 'FORBIDDEN',
-              message: 'Solo puedes crear tus pedidos',
-              details: [],
-            },
-          });
+        return res.status(403).json({
+          error: {
+            code: 'FORBIDDEN',
+            message: 'Solo puedes crear tus pedidos',
+            details: [],
+          },
+        });
       const pedido = await this.pedidoService.crear(req.body);
       return res.status(201).json(pedido);
     } catch (err) {
@@ -37,15 +35,13 @@ class PedidosController {
     try {
       const pedido = await this.pedidoService.obtener(Number(req.params.id));
       if (req.usuario.role !== 'admin' && pedido.clienteId !== req.usuario.id)
-        return res
-          .status(403)
-          .json({
-            error: {
-              code: 'FORBIDDEN',
-              message: 'No puedes acceder a este pedido',
-              details: [],
-            },
-          });
+        return res.status(403).json({
+          error: {
+            code: 'FORBIDDEN',
+            message: 'No puedes acceder a este pedido',
+            details: [],
+          },
+        });
       return res.json(pedido);
     } catch (err) {
       next(err);
@@ -55,15 +51,13 @@ class PedidosController {
   async cambiarEstado(req, res, next) {
     try {
       if (req.usuario.role !== 'admin')
-        return res
-          .status(403)
-          .json({
-            error: {
-              code: 'FORBIDDEN',
-              message: 'Operación de administrador',
-              details: [],
-            },
-          });
+        return res.status(403).json({
+          error: {
+            code: 'FORBIDDEN',
+            message: 'Operación de administrador',
+            details: [],
+          },
+        });
       const pedido = await this.pedidoService.cambiarEstado(
         Number(req.params.id),
         req.body.estado,
@@ -81,15 +75,13 @@ class PedidosController {
         req.usuario.role !== 'admin' &&
         existente.clienteId !== req.usuario.id
       )
-        return res
-          .status(403)
-          .json({
-            error: {
-              code: 'FORBIDDEN',
-              message: 'No puedes cancelar este pedido',
-              details: [],
-            },
-          });
+        return res.status(403).json({
+          error: {
+            code: 'FORBIDDEN',
+            message: 'No puedes cancelar este pedido',
+            details: [],
+          },
+        });
       const pedido = await this.pedidoService.cancelar(Number(req.params.id));
       return res.json(pedido);
     } catch (err) {

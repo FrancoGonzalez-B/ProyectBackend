@@ -357,31 +357,35 @@ function crearRouterAuth({
       const sequelize = databaseManager?.sequelize || databaseManager;
 
       if (!sequelize || typeof sequelize.transaction !== 'function') {
-        throw new Error('No se pudo obtener la conexión para rotar el refresh token');
+        throw new Error(
+          'No se pudo obtener la conexión para rotar el refresh token',
+        );
       }
 
-      const rotationSucceeded = await sequelize.transaction(async (transaction) => {
-        const affectedRows = await repo.markRotated(
-          tokenHash,
-          nuevoRefresh.tokenHash,
-          new Date(),
-          transaction,
-        );
+      const rotationSucceeded = await sequelize.transaction(
+        async (transaction) => {
+          const affectedRows = await repo.markRotated(
+            tokenHash,
+            nuevoRefresh.tokenHash,
+            new Date(),
+            transaction,
+          );
 
-        if (affectedRows !== 1) return false;
+          if (affectedRows !== 1) return false;
 
-        await repo.create(
-          {
-            userId: usuario.id,
-            tokenHash: nuevoRefresh.tokenHash,
-            familyId: nuevoRefresh.familyId,
-            expiresAt: nuevoRefresh.expiresAt,
-          },
-          transaction,
-        );
+          await repo.create(
+            {
+              userId: usuario.id,
+              tokenHash: nuevoRefresh.tokenHash,
+              familyId: nuevoRefresh.familyId,
+              expiresAt: nuevoRefresh.expiresAt,
+            },
+            transaction,
+          );
 
-        return true;
-      });
+          return true;
+        },
+      );
 
       if (!rotationSucceeded) {
         res.clearCookie(REFRESH_COOKIE_NAME, cookieOptions());

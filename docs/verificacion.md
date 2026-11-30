@@ -4,18 +4,18 @@ Los cambios se hicieron en la copia `BackendTienda-prueba-proyecto`, rama `prueb
 
 ## Correspondencia con la rúbrica de código compartida
 
-| Criterio | Implementación y evidencia |
-| --- | --- |
-| Ejecución y endpoints | `npm start`; contrato con 32 operaciones en `docs/openapi.json`, incluidas las herramientas administrativas de tablas. |
-| Modelo de dominio | Usuarios, categorías, productos, variantes, pedidos y detalles; ID y atributos útiles; relaciones 1:N y claves foráneas. Definiciones canónicas en `infrastructure/models`; `models/` conserva alias compatibles. |
-| REST, DTO y OpenAPI | Validación de cuerpos/IDs, códigos HTTP, especificación OpenAPI con parámetros, ejemplos, seguridad y respuestas. `GET /openapi.json`. |
-| CRUD y persistencia | CRUD de categorías, productos, clientes y variantes mediante Sequelize/MySQL; pedidos con detalles persistidos. |
-| Validaciones y reglas | Límites de textos, dinero, cantidades e IDs; unicidad SKU/email; categoría existente; stock suficiente; transiciones de estado; cancelación solo pendiente; restricciones de eliminación y permisos. |
-| Respuestas y errores | JSON uniforme `{error:{code,message,details}}`; 400/401/403/404/409/413/415/422; 500 reservado a fallos internos. |
-| Filtro, orden y paginación | `/productos?categoria=1&buscar=polera&ordenarPor=precio&descendente=true&pagina=1&limite=10`; devuelve total/página/límite/totalPaginas; rechaza offsets fuera de rango. |
-| Arquitectura por capas | `presentation`: HTTP/DTO/permisos; `application`: casos de uso; `domain`: entidades, dinero, estados y errores; `infrastructure`: persistencia, transacciones y seguridad. Los repositorios realizan las operaciones atómicas sobre la BD. |
-| Migraciones y seeders | Migración nueva de compatibilidad, historial de seeders, inserción idempotente, registro de propiedad de datos y deshacer transaccional que conserva datos ajenos. |
-| Pruebas iniciales | `npm test`, `npm run test:integration` y `npm run db:verify`. Los asserts indican los resultados esperados y el informe registra cada comprobación. |
+| Criterio                   | Implementación y evidencia                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ejecución y endpoints      | `npm start`; contrato con 32 operaciones en `docs/openapi.json`, incluidas las herramientas administrativas de tablas.                                                                                                                     |
+| Modelo de dominio          | Usuarios, categorías, productos, variantes, pedidos y detalles; ID y atributos útiles; relaciones 1:N y claves foráneas. Definiciones canónicas en `infrastructure/models`; `models/` conserva alias compatibles.                          |
+| REST, DTO y OpenAPI        | Validación de cuerpos/IDs, códigos HTTP, especificación OpenAPI con parámetros, ejemplos, seguridad y respuestas. `GET /openapi.json`.                                                                                                     |
+| CRUD y persistencia        | CRUD de categorías, productos, clientes y variantes mediante Sequelize/MySQL; pedidos con detalles persistidos.                                                                                                                            |
+| Validaciones y reglas      | Límites de textos, dinero, cantidades e IDs; unicidad SKU/email; categoría existente; stock suficiente; transiciones de estado; cancelación solo pendiente; restricciones de eliminación y permisos.                                       |
+| Respuestas y errores       | JSON uniforme `{error:{code,message,details}}`; 400/401/403/404/409/413/415/422; 500 reservado a fallos internos.                                                                                                                          |
+| Filtro, orden y paginación | `/productos?categoria=1&buscar=polera&ordenarPor=precio&descendente=true&pagina=1&limite=10`; devuelve total/página/límite/totalPaginas; rechaza offsets fuera de rango.                                                                   |
+| Arquitectura por capas     | `presentation`: HTTP/DTO/permisos; `application`: casos de uso; `domain`: entidades, dinero, estados y errores; `infrastructure`: persistencia, transacciones y seguridad. Los repositorios realizan las operaciones atómicas sobre la BD. |
+| Migraciones y seeders      | Migración nueva de compatibilidad, historial de seeders, inserción idempotente, registro de propiedad de datos y deshacer transaccional que conserva datos ajenos.                                                                         |
+| Pruebas iniciales          | `npm test`, `npm run test:integration` y `npm run db:verify`. Los asserts indican los resultados esperados y el informe registra cada comprobación.                                                                                        |
 
 ## Qué cambió respecto del informe de auditoría
 

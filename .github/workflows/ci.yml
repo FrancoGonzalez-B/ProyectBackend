@@ -3,10 +3,10 @@ name: Backend CI
 on:
   push:
     branches:
-      - "**"
+      - '**'
   pull_request:
     branches:
-      - "**"
+      - '**'
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,12 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      - name: Verificar código con ESLint
+        run: npm run lint
+
+      - name: Verificar formato con Prettier
+        run: npm run format:check
 
       - name: Ejecutar pruebas automatizadas
         run: npm test
@@ -96,3 +102,52 @@ jobs:
 
       - name: Construir imagen de migraciones
         run: docker build --target migrator -t backendtienda-migrator:ci .
+
+  publish:
+    name: Publicar imágenes en GHCR
+    needs:
+      - test
+      - integration
+      - docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Iniciar sesión en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagen de producción
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runtime
+          push: true
+          tags: |
+            ghcr.io/francogonzalez-b/proyectbackend:latest
+            ghcr.io/francogonzalez-b/proyectbackend:sha-${{ github.sha }}
+
+      - name: Publicar imagen de migraciones
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: migrator
+          push: true
+          tags: |
+            ghcr.io/francogonzalez-b/proyectbackend-migrator:latest
+            ghcr.io/francogonzalez-b/proyectbackend-migrator:sha-${{ github.sha }}

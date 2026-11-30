@@ -23,14 +23,14 @@ test('all migrations create every column required by the runtime models', async 
     sequelize: {
       query: async (statement) => {
         const alter = String(statement).match(
-          /ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)`?\s+([\s\S]*)/i
+          /ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)`?\s+([\s\S]*)/i,
         );
 
         if (alter) {
           const [, table, changes] = alter;
 
           for (const match of changes.matchAll(
-            /\bADD\s+COLUMN\s+`?([a-zA-Z0-9_]+)`?/gi
+            /\bADD\s+COLUMN\s+`?([a-zA-Z0-9_]+)`?/gi,
           )) {
             schema.get(table)?.add(match[1]);
           }
@@ -76,7 +76,7 @@ test('all migrations create every column required by the runtime models', async 
 
       assert.ok(
         columns.has(column),
-        `${model.tableName}.${column} is missing from migrations`
+        `${model.tableName}.${column} is missing from migrations`,
       );
     }
   }

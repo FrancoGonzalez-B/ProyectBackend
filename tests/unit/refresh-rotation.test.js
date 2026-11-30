@@ -75,12 +75,7 @@ function createRefreshEnvironment(options = {}) {
       expiresAt: new Date(Date.now() + 60000),
     }),
 
-    markRotated: async (
-      tokenHash,
-      replacementHash,
-      revokedAt,
-      transaction,
-    ) => {
+    markRotated: async (tokenHash, replacementHash, revokedAt, transaction) => {
       assert.equal(tokenHash, initialRefresh.tokenHash);
       assert.ok(replacementHash);
       assert.ok(revokedAt instanceof Date);
@@ -124,9 +119,7 @@ function createRefreshEnvironment(options = {}) {
   });
 
   const route = router.stack.find(
-    (layer) =>
-      layer.route?.path === '/refresh' &&
-      layer.route.methods.post,
+    (layer) => layer.route?.path === '/refresh' && layer.route.methods.post,
   );
 
   assert.ok(route, 'La ruta POST /refresh debe existir');
@@ -160,19 +153,13 @@ async function executeRefresh(handler, token) {
 test('refresh: rota correctamente el token dentro de una transacción', async () => {
   const environment = createRefreshEnvironment();
 
-  const result = await executeRefresh(
-    environment.handler,
-    environment.token,
-  );
+  const result = await executeRefresh(environment.handler, environment.token);
 
   assert.equal(result.receivedError, null);
   assert.equal(result.response.statusCode, 200);
   assert.equal(environment.state.active, false);
   assert.equal(environment.state.created.length, 1);
-  assert.equal(
-    environment.state.created[0].userId,
-    9,
-  );
+  assert.equal(environment.state.created[0].userId, 9);
   assert.ok(
     result.response.cookiesSet.refreshToken,
     'Debe establecer la cookie del nuevo refresh token',
@@ -197,10 +184,7 @@ test('refresh: dos solicitudes simultáneas solo permiten una rotación', async 
 
   assert.equal(successful.length, 1);
   assert.equal(rejected.length, 1);
-  assert.equal(
-    rejected[0].response.body.error.code,
-    'TOKEN_ALREADY_ROTATED',
-  );
+  assert.equal(rejected[0].response.body.error.code, 'TOKEN_ALREADY_ROTATED');
   assert.equal(environment.state.created.length, 1);
   assert.equal(environment.state.active, false);
 });
@@ -210,41 +194,25 @@ test('refresh: revierte la transacción si falla la creación del nuevo token', 
     failCreate: true,
   });
 
-  const result = await executeRefresh(
-    environment.handler,
-    environment.token,
-  );
+  const result = await executeRefresh(environment.handler, environment.token);
 
   assert.ok(result.receivedError);
-  assert.match(
-    result.receivedError.message,
-    /Fallo simulado/,
-  );
+  assert.match(result.receivedError.message, /Fallo simulado/);
   assert.equal(environment.state.active, true);
   assert.equal(environment.state.created.length, 0);
 });
-
 
 test('refresh: rechaza un userId almacenado que no coincide con el JWT', async () => {
   const environment = createRefreshEnvironment({
     storedUserId: 99,
   });
 
-  const result = await executeRefresh(
-    environment.handler,
-    environment.token,
-  );
+  const result = await executeRefresh(environment.handler, environment.token);
 
   assert.equal(result.receivedError, null);
   assert.equal(result.response.statusCode, 401);
-  assert.equal(
-    result.response.body.error.code,
-    'UNAUTHORIZED',
-  );
-  assert.deepEqual(
-    environment.state.revokedFamilies,
-    ['refresh-family-test'],
-  );
+  assert.equal(result.response.body.error.code, 'UNAUTHORIZED');
+  assert.deepEqual(environment.state.revokedFamilies, ['refresh-family-test']);
   assert.equal(environment.state.created.length, 0);
   assert.ok(
     result.response.cookiesCleared.some(
@@ -258,21 +226,12 @@ test('refresh: rechaza un familyId almacenado que no coincide con el JWT', async
     storedFamilyId: 'different-family',
   });
 
-  const result = await executeRefresh(
-    environment.handler,
-    environment.token,
-  );
+  const result = await executeRefresh(environment.handler, environment.token);
 
   assert.equal(result.receivedError, null);
   assert.equal(result.response.statusCode, 401);
-  assert.equal(
-    result.response.body.error.code,
-    'UNAUTHORIZED',
-  );
-  assert.deepEqual(
-    environment.state.revokedFamilies,
-    ['different-family'],
-  );
+  assert.equal(result.response.body.error.code, 'UNAUTHORIZED');
+  assert.deepEqual(environment.state.revokedFamilies, ['different-family']);
   assert.equal(environment.state.created.length, 0);
   assert.ok(
     result.response.cookiesCleared.some(

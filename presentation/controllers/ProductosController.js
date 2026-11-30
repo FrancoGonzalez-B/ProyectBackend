@@ -23,7 +23,9 @@ class ProductosController {
 
   async obtener(req, res, next) {
     try {
-      const producto = await this.productoService.obtener(Number(req.params.id));
+      const producto = await this.productoService.obtener(
+        Number(req.params.id),
+      );
       return res.json(producto);
     } catch (err) {
       next(err);
@@ -32,7 +34,10 @@ class ProductosController {
 
   async actualizar(req, res, next) {
     try {
-      const producto = await this.productoService.actualizar(Number(req.params.id), req.body);
+      const producto = await this.productoService.actualizar(
+        Number(req.params.id),
+        req.body,
+      );
       return res.json(producto);
     } catch (err) {
       next(err);

@@ -6,9 +6,7 @@ const reject = (res, status, code, message) =>
 function crearAutenticacion({ usuarios, secret } = {}) {
   return async (req, res, next) => {
     try {
-      const match = /^Bearer ([^\s]+)$/i.exec(
-        req.headers.authorization || '',
-      );
+      const match = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization || '');
 
       if (!match) {
         return reject(
@@ -32,10 +30,7 @@ function crearAutenticacion({ usuarios, secret } = {}) {
         attributes: ['id', 'role', 'tokenVersion'],
       });
 
-      if (
-        !usuario ||
-        (usuario.tokenVersion ?? 0) !== claims.tokenVersion
-      ) {
+      if (!usuario || (usuario.tokenVersion ?? 0) !== claims.tokenVersion) {
         return reject(res, 401, 'UNAUTHORIZED', 'Token inválido o expirado');
       }
 

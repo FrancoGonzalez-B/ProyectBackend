@@ -18,5 +18,8 @@ test('API models share the migration connection and use matching database fields
     'CANCELADO',
   ]);
   assert.equal(db.DetallePedido.rawAttributes.pedidoId.field, 'pedido_id');
-  assert.equal(db.DetallePedido.rawAttributes.precioUnitario.field, 'precio_unitario');
+  assert.equal(
+    db.DetallePedido.rawAttributes.precioUnitario.field,
+    'precio_unitario',
+  );
 });
