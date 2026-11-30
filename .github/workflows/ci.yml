@@ -75,6 +75,7 @@ jobs:
         run: npm run test:integration
         env:
           NODE_ENV: test
+          EXPOSE_RESET_TOKEN: 'true'
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
           DB_USER: root
